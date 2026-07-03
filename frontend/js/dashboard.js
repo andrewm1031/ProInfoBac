@@ -107,12 +107,13 @@ async function genereazaTest() {
     outputElement.textContent = '⏳ Se generează testul...';
 
     try {
+        const headers = { 'Content-Type': 'application/json' };
+        const token = localStorage.getItem('accessToken');
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
         const response = await fetch(`${window.location.origin}/generate-test`, {
             method: 'POST',
-            headers: { 
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-            },
+            headers,
             body: JSON.stringify({ 
                 category, 
                 count, 

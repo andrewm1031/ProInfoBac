@@ -21,22 +21,22 @@ async function genereazaTest() {
     const role = document.getElementById('test-role').value;
     const types = Array.from(document.querySelectorAll('input[name="test-type"]:checked')).map(el => el.value);
     const outputElement = document.getElementById('test-output');
+
     const token = localStorage.getItem('accessToken');
 
     if (!token) {
-        outputElement.textContent = '⚠️ Nu ești autentificat! Te rugăm să te loghezi.';
-        return;
+        outputElement.textContent = 'ℹ️ Generare ca guest — progresul nu va fi salvat local.';
+    } else {
+        outputElement.textContent = '⏳ Se generează testul...';
     }
 
-    outputElement.textContent = '⏳ Se generează testul...';
-
     try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
         const response = await fetch(`${window.location.origin}/generate-test`, {
             method: 'POST',
-            headers: { 
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
-            },
+            headers,
             body: JSON.stringify({ 
                 category, 
                 count, 
