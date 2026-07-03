@@ -922,6 +922,12 @@
                     console.log(`📊 Încărcate ${totalExercitii} exerciții din API`);
                 } else {
                     console.warn('⚠️ API a returnat status:', response.status);
+                    if (response.status === 401) {
+                        localStorage.removeItem('accessToken');
+                        localStorage.removeItem('rolUtilizator');
+                        localStorage.removeItem('numeUtilizator');
+                        setAuthUI(false);
+                    }
                 }
             } catch (apiError) {
                 console.warn('⚠️ Eroare la API:', apiError);

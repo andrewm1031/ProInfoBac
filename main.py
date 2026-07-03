@@ -73,7 +73,7 @@ def get_supabase():
 SECRET_KEY = "sb_secret_uEui0qLjgj74imc6iqBJBQ_U4tSsYpU"
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24
-security = HTTPBearer()
+security = HTTPBearer(auto_error=False)
 
 def create_access_token(data: dict):
     to_encode = data.copy()
