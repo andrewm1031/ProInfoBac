@@ -3,40 +3,42 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Înregistrare - Bac Info</title>
+    <title>Înregistrare - ProInfoBAC</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
+        /* ===== RESET & VARIABILE ===== */
         * { margin: 0; padding: 0; box-sizing: border-box; }
         
         :root {
             --bg-primary: #f0f4ff;
             --bg-card: #ffffff;
             --bg-input: #f8f9fa;
-            --text-primary: #2d3748;
+            --text-primary: #1a1a2e;
             --text-secondary: #6c757d;
             --border-color: #e9ecef;
             --border-dark: #dee2e6;
             --shadow: 0 8px 30px rgba(0,0,0,0.08);
-            --shadow-hover: 0 8px 30px rgba(0,0,0,0.12);
+            --shadow-hover: 0 12px 40px rgba(0,0,0,0.15);
             --primary: #4361ee;
             --primary-light: #eef0ff;
             --primary-dark: #3a56d4;
             --success: #2ecc71;
             --danger: #e74c3c;
-            --radius: 12px;
-            --transition: all 0.3s ease;
+            --warning: #f39c12;
+            --radius: 16px;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         }
         
         [data-theme="dark"] {
             --bg-primary: #0f0e17;
-            --bg-card: #16213e;
+            --bg-card: #1a1a2e;
             --bg-input: #1a1a2e;
             --text-primary: #e8e8f0;
             --text-secondary: #a0a0b8;
             --border-color: #2a2a4a;
             --border-dark: #3a3a5a;
             --shadow: 0 8px 30px rgba(0,0,0,0.4);
-            --shadow-hover: 0 8px 30px rgba(0,0,0,0.6);
+            --shadow-hover: 0 12px 40px rgba(0,0,0,0.6);
             --primary: #6c8cff;
             --primary-light: #1a2a4a;
         }
@@ -54,6 +56,7 @@
             transition: var(--transition);
         }
         
+        /* ===== AUTH CARD ===== */
         .auth-card {
             background: var(--bg-card);
             border-radius: var(--radius);
@@ -66,23 +69,69 @@
         }
         .auth-card:hover { box-shadow: var(--shadow-hover); }
         
+        /* ===== BRAND ===== */
         .brand-bar {
             display: flex;
             align-items: center;
             gap: 0.75rem;
             margin-bottom: 1.5rem;
+            cursor: pointer;
         }
-        .brand-icon { font-size: 2.2rem; line-height: 1; }
-        .brand-bar h1 { font-size: 1.6rem; font-weight: 700; color: var(--text-primary); }
-        .brand-bar h1 span { color: var(--primary); }
-        .brand-bar p { font-size: 0.85rem; color: var(--text-secondary); margin: 0.1rem 0 0 0; }
+        .brand-bar i { 
+            font-size: 2.2rem; 
+            color: var(--primary);
+            background: var(--primary-light);
+            padding: 0.5rem;
+            border-radius: 12px;
+        }
+        .brand-bar h1 { 
+            font-size: 1.6rem; 
+            font-weight: 800; 
+            color: var(--text-primary);
+            letter-spacing: -0.5px;
+        }
+        .brand-bar h1 span { 
+            background: linear-gradient(135deg, var(--primary), #7c3aed);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .brand-bar p { 
+            font-size: 0.8rem; 
+            color: var(--text-secondary); 
+            margin: 0.1rem 0 0 0;
+            font-weight: 500;
+        }
         
-        .auth-card h2 { font-size: 1.4rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.3rem; }
-        .auth-card .subtitle { font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 1.5rem; }
+        /* ===== HEADER ===== */
+        .auth-card h2 { 
+            font-size: 1.4rem; 
+            font-weight: 700; 
+            color: var(--text-primary); 
+            margin-bottom: 0.3rem; 
+        }
+        .auth-card .subtitle { 
+            font-size: 0.9rem; 
+            color: var(--text-secondary); 
+            margin-bottom: 1.5rem; 
+        }
         
-        .auth-card label { font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; gap: 0.4rem; color: var(--text-primary); margin-bottom: 0.3rem; }
-        .auth-card label i { color: var(--primary); width: 1.2rem; }
-        .auth-card input, .auth-card select {
+        /* ===== FORM ===== */
+        .auth-card label { 
+            font-weight: 600; 
+            font-size: 0.85rem; 
+            display: flex; 
+            align-items: center; 
+            gap: 0.4rem; 
+            color: var(--text-primary); 
+            margin-bottom: 0.3rem; 
+        }
+        .auth-card label i { 
+            color: var(--primary); 
+            width: 1.2rem; 
+        }
+        .auth-card input, 
+        .auth-card select {
             width: 100%;
             padding: 0.7rem 1rem;
             border: 2px solid var(--border-color);
@@ -94,20 +143,27 @@
             font-family: inherit;
             margin-bottom: 1rem;
         }
-        .auth-card input:focus, .auth-card select:focus {
+        .auth-card input:focus, 
+        .auth-card select:focus {
             outline: none;
             border-color: var(--primary);
             background: var(--bg-card);
             box-shadow: 0 0 0 4px rgba(67, 97, 238, 0.15);
         }
-        .auth-card input::placeholder { color: var(--text-secondary); }
-        .auth-card select { appearance: auto; cursor: pointer; }
+        .auth-card input::placeholder { 
+            color: var(--text-secondary); 
+        }
+        .auth-card select { 
+            appearance: auto; 
+            cursor: pointer; 
+        }
         
+        /* ===== BUTOANE ===== */
         .btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 0.4rem;
+            gap: 0.6rem;
             padding: 0.7rem 1.5rem;
             border: none;
             border-radius: 50px;
@@ -118,12 +174,28 @@
             text-decoration: none;
             width: 100%;
         }
-        .btn:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
-        .btn-primary { background: var(--primary); color: white; border-color: var(--primary); margin-top: 0.5rem; }
-        .btn-primary:hover { background: var(--primary-dark); box-shadow: 0 6px 20px rgba(67, 97, 238, 0.3); }
-        .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none !important; }
+        .btn:hover { 
+            transform: translateY(-2px); 
+            box-shadow: var(--shadow-hover); 
+        }
         
-        .theme-toggle-container { display: flex; justify-content: flex-end; margin-bottom: 1rem; }
+        .btn-primary { 
+            background: linear-gradient(135deg, var(--primary), #7c3aed);
+            color: white; 
+            border-color: transparent;
+            margin-top: 0.5rem;
+        }
+        .btn-primary:hover { 
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 8px 25px rgba(67, 97, 238, 0.35);
+        }
+        .btn-primary:disabled { 
+            opacity: 0.6; 
+            cursor: not-allowed; 
+            transform: none !important; 
+            box-shadow: none !important;
+        }
+        
         .btn-theme {
             background: var(--bg-input);
             border: 1px solid var(--border-color);
@@ -136,41 +208,94 @@
             display: inline-flex;
             align-items: center;
             gap: 0.4rem;
+            width: auto;
         }
-        .btn-theme:hover { border-color: var(--primary); color: var(--primary); }
+        .btn-theme:hover { 
+            border-color: var(--primary); 
+            color: var(--primary); 
+            transform: none;
+            box-shadow: none;
+        }
         
-        .page-link { text-align: center; margin-top: 1.2rem; font-size: 0.9rem; color: var(--text-secondary); }
-        .page-link a { color: var(--primary); text-decoration: none; font-weight: 600; }
-        .page-link a:hover { text-decoration: underline; }
+        .btn-outline {
+            background: transparent;
+            border: 2px solid var(--border-dark);
+            color: var(--text-primary);
+        }
+        .btn-outline:hover { 
+            border-color: var(--primary); 
+            color: var(--primary); 
+            transform: translateY(-2px);
+        }
         
-        .error-message {
+        /* ===== THEME TOGGLE ===== */
+        .theme-toggle-container { 
+            display: flex; 
+            justify-content: flex-end; 
+            margin-bottom: 1rem; 
+        }
+        
+        /* ===== MESSAGES ===== */
+        .message {
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
+            display: none;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .message.show { display: flex; }
+        .message i { font-size: 1.1rem; }
+        
+        .message.error {
             background: rgba(231, 76, 60, 0.1);
             border-left: 4px solid var(--danger);
             color: var(--danger);
-            padding: 0.6rem 1rem;
-            border-radius: 6px;
-            margin-bottom: 1rem;
-            font-size: 0.9rem;
-            display: none;
         }
-        .error-message.show { display: block; }
-        
-        .success-message {
+        .message.success {
             background: rgba(46, 204, 113, 0.1);
             border-left: 4px solid var(--success);
             color: var(--success);
-            padding: 0.6rem 1rem;
-            border-radius: 6px;
-            margin-bottom: 1rem;
-            font-size: 0.9rem;
-            display: none;
         }
-        .success-message.show { display: block; }
         
+        /* ===== LINKS ===== */
+        .page-link { 
+            text-align: center; 
+            margin-top: 0.8rem; 
+            font-size: 0.9rem; 
+            color: var(--text-secondary); 
+        }
+        .page-link a { 
+            color: var(--primary); 
+            text-decoration: none; 
+            font-weight: 600; 
+        }
+        .page-link a:hover { 
+            text-decoration: underline; 
+        }
+        
+        .page-link-divider {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin: 1rem 0 0.5rem 0;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+        }
+        .page-link-divider::before,
+        .page-link-divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border-color);
+        }
+        
+        /* ===== RESPONSIVE ===== */
         @media (max-width: 500px) {
             .auth-card { padding: 1.8rem 1.5rem; }
             .brand-bar h1 { font-size: 1.3rem; }
-            .brand-icon { font-size: 1.8rem; }
+            .brand-bar i { font-size: 1.8rem; }
             .auth-card h2 { font-size: 1.2rem; }
         }
     </style>
@@ -178,6 +303,7 @@
 <body>
 
     <div class="auth-card">
+        <!-- THEME TOGGLE -->
         <div class="theme-toggle-container">
             <button class="btn-theme" onclick="toggleTheme()" id="theme-btn">
                 <i class="fas fa-moon" id="theme-icon"></i>
@@ -185,25 +311,31 @@
             </button>
         </div>
 
-        <div class="brand-bar">
-            <span class="brand-icon">💡</span>
+        <!-- BRAND -->
+        <div class="brand-bar" onclick="window.location.href='/'">
+            <i class="fas fa-graduation-cap"></i>
             <div>
                 <h1>Pro<span>InfoBAC</span></h1>
-                <p>Crează contul tău pentru acces profesional la Bac Info.</p>
+                <p>· Platformă de pregătire</p>
             </div>
         </div>
 
-        <h2>Înregistrare</h2>
+        <!-- HEADER -->
+        <h2>📝 Înregistrare</h2>
         <p class="subtitle">Alege rolul corect: elev sau profesor, și începe pregătirea.</p>
 
-        <div class="error-message" id="error-message">
-            <i class="fas fa-exclamation-circle"></i> <span id="error-text">Eroare la înregistrare.</span>
+        <!-- MESSAGES -->
+        <div class="message error" id="error-message">
+            <i class="fas fa-exclamation-circle"></i>
+            <span id="error-text">Eroare la înregistrare.</span>
         </div>
 
-        <div class="success-message" id="success-message">
-            <i class="fas fa-check-circle"></i> <span id="success-text">Cont creat cu succes!</span>
+        <div class="message success" id="success-message">
+            <i class="fas fa-check-circle"></i>
+            <span id="success-text">Cont creat cu succes!</span>
         </div>
 
+        <!-- FORM -->
         <label for="email"><i class="fas fa-envelope"></i> Email</label>
         <input id="email" type="email" placeholder="nume@exemplu.com" autocomplete="username" />
 
@@ -216,15 +348,22 @@
             <option value="teacher">👨‍🏫 Profesor</option>
         </select>
 
+        <!-- SUBMIT -->
         <button class="btn btn-primary" onclick="registerUser()" id="register-btn">
             <i class="fas fa-user-plus" id="register-icon"></i>
             <span id="register-text">Înregistrează-te</span>
         </button>
 
-        <p class="page-link">Ai deja cont? <a href="/">Loghează-te</a></p>
+        <!-- LINKS -->
+        <div class="page-link-divider">sau</div>
+        
+        <p class="page-link">Ai deja cont? <a href="/login">🔐 Loghează-te</a></p>
     </div>
 
     <script>
+        // ============================================================
+        // TOGGLE THEME
+        // ============================================================
         function toggleTheme() {
             const html = document.documentElement;
             const current = html.getAttribute('data-theme');
@@ -242,6 +381,9 @@
             document.getElementById('theme-text').textContent = saved === 'dark' ? 'Light' : 'Dark';
         });
 
+        // ============================================================
+        // REGISTER USER
+        // ============================================================
         async function registerUser() {
             const email = document.getElementById('email').value.trim();
             const password = document.getElementById('password').value.trim();
@@ -255,20 +397,22 @@
             const registerIcon = document.getElementById('register-icon');
             const registerText = document.getElementById('register-text');
 
+            // Validări
             if (!email || !password) {
                 errorMessage.classList.add('show');
-                errorText.textContent = 'Te rugăm să completezi toate câmpurile.';
                 successMessage.classList.remove('show');
+                errorText.textContent = 'Te rugăm să completezi toate câmpurile.';
                 return;
             }
 
             if (password.length < 6) {
                 errorMessage.classList.add('show');
-                errorText.textContent = 'Parola trebuie să aibă cel puțin 6 caractere.';
                 successMessage.classList.remove('show');
+                errorText.textContent = 'Parola trebuie să aibă cel puțin 6 caractere.';
                 return;
             }
 
+            // Disable button
             registerBtn.disabled = true;
             registerIcon.className = 'fas fa-spinner fa-spin';
             registerText.textContent = 'Se înregistrează...';
@@ -317,6 +461,9 @@
             }
         }
 
+        // ============================================================
+        // ENTER KEY SUPPORT
+        // ============================================================
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
                 const email = document.getElementById('email');

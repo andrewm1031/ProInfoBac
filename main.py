@@ -332,7 +332,7 @@ async def create_exercitiu(
 @app.get("/api/exercitii/{ex_id}")
 async def get_exercitiu_by_id(
     ex_id: int,
-    payload: dict = Depends(verify_token)
+    payload: Optional[dict] = Depends(verify_token_optional)
 ):
     db = get_supabase()
     try:
@@ -612,7 +612,7 @@ async def upload_resource(
 # LISTEAZĂ RESURSE
 # ============================================================
 @app.get("/api/resurse")
-async def get_resurse(payload: dict = Depends(verify_token)):
+async def get_resurse(payload: Optional[dict] = Depends(verify_token_optional)):
     db = get_supabase()
     try:
         response = db.table("resources").select(
@@ -633,7 +633,7 @@ async def get_resurse(payload: dict = Depends(verify_token)):
 # GET RESOURCE URL
 # ============================================================
 @app.get("/api/resurse/{file_id}/url")
-async def get_resource_url(file_id: int, payload: dict = Depends(verify_token)):
+async def get_resource_url(file_id: int, payload: Optional[dict] = Depends(verify_token_optional)):
     """Returnează URL-ul direct către fișierul din Storage"""
     db = get_supabase()
     try:
@@ -707,7 +707,7 @@ async def delete_resource(file_id: int, payload: dict = Depends(verify_token)):
 # DOWNLOAD / PREVIEW
 # ============================================================
 @app.get("/download-resource/{file_id}")
-async def download_resource(file_id: int, payload: dict = Depends(verify_token)):
+async def download_resource(file_id: int, payload: Optional[dict] = Depends(verify_token_optional)):
     db = get_supabase()
     resource = db.table("resources").select(
         "file_url, file_data, original_name, vizualizari, storage_path"

@@ -393,7 +393,7 @@
                     <i class="fas fa-moon" id="theme-icon"></i>
                     <span id="theme-text">Dark</span>
                 </button>
-                <button class="btn btn-outline" onclick="window.location.href='/'">
+                <button class="btn btn-outline" id="logout-btn" onclick="logoutUser()" style="display:none;">
                     <i class="fas fa-sign-out-alt"></i> Logout
                 </button>
             </div>
@@ -459,11 +459,118 @@
             localStorage.setItem('theme', next);
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
+        // ============================================================
+        // AUTENTIFICARE - LOGICĂ COMUNĂ PENTRU PAGINI
+        // ============================================================
+        function setAuthUI(isLoggedIn, role, name) {
+            const roleBadge = document.getElementById('role-badge');
+            const logoutBtn = document.getElementById('logout-btn');
+
+            if (isLoggedIn) {
+                logoutBtn.style.display = 'inline-flex';
+            } else {
+                logoutBtn.style.display = 'none';
+            }
+        }
+
+        function logoutUser() {
+            localStorage.removeItem('accessToken');
+            localStorage.removeItem('rolUtilizator');
+            localStorage.removeItem('numeUtilizator');
+            setAuthUI(false);
+            window.location.href = '/';
+        }
+
+        async function verificaToken() {
+            const token = localStorage.getItem('accessToken');
+            if (!token) {
+                setAuthUI(false);
+                return false;
+            }
+
+            try {
+                const response = await fetch('/api/verify-token', {
+                    method: 'GET',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (response.ok) return true;
+                localStorage.removeItem('accessToken');
+                localStorage.removeItem('rolUtilizator');
+                localStorage.removeItem('numeUtilizator');
+                setAuthUI(false);
+                return false;
+            } catch (e) {
+                console.warn('Eroare verificare token', e);
+                setAuthUI(false);
+                return false;
+            }
+        }
+
+        async function verificaRol() {
+            const token = localStorage.getItem('accessToken');
+            const name = localStorage.getItem('numeUtilizator') || 'Elev';
+
+            if (!token) {
+                actualizeazaUI('student', name);
+                setAuthUI(false);
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/user', {
+                    method: 'GET',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    const role = data.role || 'student';
+                    const uname = data.name || data.email || name;
+                    localStorage.setItem('rolUtilizator', role);
+                    localStorage.setItem('numeUtilizator', uname);
+                    actualizeazaUI(role, uname);
+                    setAuthUI(true, role, uname);
+                    return;
+                }
+                // invalid token
+                localStorage.removeItem('accessToken');
+                localStorage.removeItem('rolUtilizator');
+                localStorage.removeItem('numeUtilizator');
+                actualizeazaUI('student', 'Elev');
+                setAuthUI(false);
+            } catch (e) {
+                console.warn('Eroare la verificare rol:', e);
+                const role = localStorage.getItem('rolUtilizator') || 'student';
+                const uname = localStorage.getItem('numeUtilizator') || 'Elev';
+                actualizeazaUI(role, uname);
+                setAuthUI(!!localStorage.getItem('accessToken'));
+            }
+        }
+
+        function actualizeazaUI(role, name) {
+            const badge = document.getElementById('role-badge');
+            if (!badge) return;
+            const icon = badge.querySelector('i');
+            const roleText = badge.querySelector('span');
+
+            if (role === 'teacher') {
+                badge.className = 'role-badge teacher';
+                if (icon) icon.className = 'fas fa-chalkboard-teacher';
+                badge.innerHTML = '<i class="fas fa-chalkboard-teacher"></i> Profesor';
+            } else {
+                badge.className = 'role-badge student';
+                if (icon) icon.className = 'fas fa-user-graduate';
+                badge.innerHTML = '<i class="fas fa-user-graduate"></i> Elev';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
             const saved = localStorage.getItem('theme') || 'light';
             document.documentElement.setAttribute('data-theme', saved);
             document.getElementById('theme-icon').className = saved === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
             document.getElementById('theme-text').textContent = saved === 'dark' ? 'Light' : 'Dark';
+
+            await verificaToken();
+            await verificaRol();
         });
 
         // ============================================================
