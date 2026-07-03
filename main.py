@@ -878,36 +878,82 @@ def get_question_bank() -> List[dict]:
     ]
 
 @app.post("/generate-test")
-def generate_test(request: TestRequest):
+async def generate_test(request: TestRequest):
     selected_types = [t for t in request.exercise_types if t in {"grila", "cod", "scris"}]
     if not selected_types:
         selected_types = ["grila", "cod", "scris"]
-
+    
     questions = []
+    db = get_supabase()
+    
     try:
-        if supabase:
-            query = supabase.table("questions").select("*")
-            if request.category:
-                query = query.ilike("category", f"%{request.category}%")
-            query = query.gte("difficulty", request.min_difficulty).lte("difficulty", request.max_difficulty).limit(request.count)
-            response = query.execute()
-            questions = response.data or []
-    except Exception:
+        # ÎNCEARCĂ SĂ PREIA EXERCIȚIILE DIN BAZA DE DATE
+        query = db.table("exercitii").select("*")
+        
+        # Filtrează după capitol dacă este specificat
+        if request.category and request.category != "":
+            query = query.eq("capitol", request.category)
+        
+        # Filtrează după tip (grila, cod, scris)
+        if selected_types:
+            query = query.in_("tip", selected_types)
+        
+        # Filtrează după dificultate
+        query = query.gte("dificultate", request.min_difficulty).lte("dificultate", request.max_difficulty)
+        
+        # Limitează numărul de întrebări
+        query = query.limit(request.count * 2)  # Luăm mai multe pentru a avea de unde alege
+        
+        response = query.execute()
+        questions = response.data or []
+        
+        print(f"✅ Încărcate {len(questions)} exerciții din baza de date")
+        
+    except Exception as e:
+        print(f"⚠️ Eroare la preluarea exercițiilor din baza de date: {e}")
         questions = []
-
+    
+    # Dacă nu sunt exerciții în baza de date, folosește fallback-ul
     if not questions:
+        print("⚠️ Folosesc fallback-ul cu exerciții hardcodate")
         fallback = get_question_bank()
         filtered = [q for q in fallback
                     if (not request.category or request.category.lower() in q["category"].lower())
                     and request.min_difficulty <= q["difficulty"] <= request.max_difficulty
                     and q["exercise_type"] in selected_types]
         questions = filtered or fallback
-
+    
+    # Transformă exercițiile din baza de date în formatul așteptat de frontend
+    formatted_questions = []
+    for q in questions:
+        # Verifică dacă este din baza de date (are câmpul 'text') sau din fallback (are 'question')
+        if 'text' in q:
+            # Este din baza de date
+            formatted_q = {
+                'id': q.get('id'),
+                'question': q.get('text'),
+                'exercise_type': q.get('tip', 'scris'),
+                'difficulty': q.get('dificultate', 3),
+                'category': q.get('capitol', 'general'),
+                'hint': q.get('cerinte', ''),
+                'answer': q.get('barem', ''),
+                'solution_code': q.get('barem', ''),
+                'options': q.get('optiuni', []),
+                'autor': q.get('autor', 'Sistem')
+            }
+            formatted_questions.append(formatted_q)
+        else:
+            # Este din fallback (are 'question')
+            formatted_questions.append(q)
+    
+    # Amestecă întrebările dacă se dorește
     if request.randomize:
-        random.shuffle(questions)
-    questions = questions[:max(1, min(request.count, len(questions)))]
-    return {"questions": questions, "count": len(questions)}
-
+        random.shuffle(formatted_questions)
+    
+    # Limitează la numărul cerut
+    formatted_questions = formatted_questions[:max(1, min(request.count, len(formatted_questions)))]
+    
+    return {"questions": formatted_questions, "count": len(formatted_questions)}
 # ============================================================
 # MEETING
 # ============================================================
@@ -980,6 +1026,19 @@ async def debug_token(token: str = None):
         return {"valid": True, "payload": jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])}
     except Exception as e:
         return {"valid": False, "error": str(e)}
+    
+@app.get("/api/test-exercitii")
+async def test_exercitii(payload: dict = Depends(verify_token)):
+    db = get_supabase()
+    try:
+        # Verifică dacă tabela există
+        response = db.table("exercitii").select("count").limit(0).execute()
+        return {"status": "✅ Tabela există", "message": "OK"}
+    except Exception as e:
+        error_msg = str(e)
+        if "does not exist" in error_msg:
+            return {"status": "❌ Tabela nu există", "error": error_msg}
+        return {"status": "⚠️ Altă eroare", "error": error_msg}
 
 # ============================================================
 # RUN
