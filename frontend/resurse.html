@@ -6,6 +6,7 @@
     <title>Bibliotecă Resurse - ProInfoBAC</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
+        /* ===== RESET & VARIABILE ===== */
         * { margin: 0; padding: 0; box-sizing: border-box; }
         
         :root {
@@ -62,6 +63,7 @@
         ::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 4px; }
         ::-webkit-scrollbar-thumb:hover { background: var(--primary-dark); }
         
+        /* ===== HEADER ===== */
         .app-header {
             display: flex;
             justify-content: space-between;
@@ -115,6 +117,7 @@
             align-items: center;
         }
         
+        /* ===== BUTOANE ===== */
         .btn {
             display: inline-flex;
             align-items: center;
@@ -173,7 +176,17 @@
         }
         .btn-theme:hover { border-color: var(--primary); color: var(--primary); }
         .btn-sm { padding: 0.3rem 0.7rem; font-size: 0.75rem; }
+        .btn-warning {
+            background: linear-gradient(135deg, var(--warning), #e67e22);
+            color: white;
+            border-color: transparent;
+        }
+        .btn-warning:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 8px 25px rgba(243, 156, 18, 0.35);
+        }
         
+        /* ===== CARDS ===== */
         .card {
             background: var(--bg-card);
             border-radius: var(--radius);
@@ -195,6 +208,7 @@
         }
         .card-title i { color: var(--primary); }
         
+        /* ===== BREADCRUMB ===== */
         .breadcrumb {
             font-size: 0.85rem;
             color: var(--text-secondary);
@@ -214,6 +228,7 @@
             margin: 0 0 0.75rem 0;
         }
         
+        /* ===== ROLE BADGE ===== */
         .role-badge {
             display: inline-flex;
             align-items: center;
@@ -239,6 +254,7 @@
             color: var(--warning);
         }
         
+        /* ===== FORM ===== */
         .form-group {
             display: flex;
             flex-direction: column;
@@ -271,12 +287,10 @@
             box-shadow: 0 0 0 4px rgba(67,97,238,0.15);
         }
         .form-control::placeholder { color: var(--text-secondary); }
-        textarea.form-control {
-            min-height: 80px;
-            resize: vertical;
-        }
+        textarea.form-control { min-height: 80px; resize: vertical; }
         select.form-control { appearance: auto; cursor: pointer; }
         
+        /* ===== UPLOAD ZONE ===== */
         .upload-zone {
             border: 2px dashed var(--border-color);
             border-radius: var(--radius);
@@ -304,10 +318,9 @@
             color: var(--text-secondary);
             margin-top: 0.3rem;
         }
-        .upload-zone input[type="file"] {
-            display: none;
-        }
+        .upload-zone input[type="file"] { display: none; }
         
+        /* ===== RESOURCE GRID ===== */
         .resource-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -372,6 +385,7 @@
             margin-top: 0.3rem;
         }
         
+        /* ===== MODAL ===== */
         .modal-overlay {
             display: none;
             position: fixed;
@@ -476,6 +490,7 @@
             flex-shrink: 0;
         }
         
+        /* ===== FILTERS ===== */
         .filter-bar {
             display: flex;
             gap: 1rem;
@@ -494,6 +509,7 @@
             color: var(--text-secondary);
         }
         
+        /* ===== EMPTY STATE ===== */
         .empty-state {
             text-align: center;
             padding: 3rem 1rem;
@@ -510,6 +526,7 @@
             margin-bottom: 0.3rem;
         }
         
+        /* ===== TOAST ===== */
         .toast {
             position: fixed;
             bottom: 20px;
@@ -529,6 +546,7 @@
         .toast.error { border-left-color: var(--danger); }
         .toast.warning { border-left-color: var(--warning); }
         
+        /* ===== STATS ===== */
         .stats-row {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -571,6 +589,7 @@
             color: var(--text-secondary);
         }
         
+        /* ===== RESPONSIVE ===== */
         @media (max-width: 768px) {
             .app-header { flex-direction: column; text-align: center; }
             .header-actions { width: 100%; justify-content: center; }
@@ -821,7 +840,7 @@
                 <button class="btn btn-outline" onclick="closePreview()">
                     <i class="fas fa-times"></i> Închide
                 </button>
-                <button class="btn btn-primary" id="preview-download-btn">
+                <button class="btn btn-primary" id="preview-download-btn" onclick="downloadResource()">
                     <i class="fas fa-download"></i> Descarcă
                 </button>
             </div>
@@ -892,7 +911,6 @@
         // ============================================================
         async function verificaToken() {
             const token = localStorage.getItem('accessToken');
-            console.log('🔍 Verific token:', token ? 'Există' : 'Lipsește');
             
             if (!token) {
                 console.log('ℹ️ Mod demo - fără token');
@@ -990,7 +1008,7 @@
         }
 
         // ============================================================
-        // ÎNCARCĂ RESURSELE CU CACHE
+        // ÎNCARCĂ RESURSELE
         // ============================================================
         async function incarcaResurse(forceRefresh = false) {
             if (isLoading) return;
@@ -1003,7 +1021,7 @@
                 
                 if (cached && cachedTime) {
                     const age = Date.now() - parseInt(cachedTime);
-                    if (age < 5 * 60 * 1000) { // 5 minute cache
+                    if (age < 5 * 60 * 1000) {
                         try {
                             resurse = JSON.parse(cached);
                             document.getElementById('loading-resurse').style.display = 'none';
@@ -1045,10 +1063,11 @@
                     // Salvează în cache
                     localStorage.setItem('bibliotecaResurseCache', JSON.stringify(resurse));
                     localStorage.setItem('bibliotecaResurseCacheTime', Date.now().toString());
+                    // Salvează și pentru dashboard
+                    localStorage.setItem('bibliotecaResurse', JSON.stringify(resurse));
                     
                     console.log('✅ Resurse încărcate din server:', resurse.length);
                 } else {
-                    // Fallback la localStorage
                     const saved = JSON.parse(localStorage.getItem('bibliotecaResurse')) || [];
                     resurse = saved;
                     console.log('📦 Folosesc localStorage (fallback):', resurse.length);
@@ -1068,6 +1087,9 @@
             isLoading = false;
         }
 
+        // ============================================================
+        // AFIȘEAZĂ RESURSELE
+        // ============================================================
         function afiseazaResurse() {
             const grid = document.getElementById('resource-grid');
             const search = document.getElementById('search-resource').value.toLowerCase();
@@ -1129,271 +1151,288 @@
         // PREVIEW
         // ============================================================
         async function previewResource(id) {
-    console.log('🔍 Preview resource apelat cu ID:', id);
-    
-    const r = resurse.find(item => item.id == id);
-    if (!r) { 
-        showToast('⚠️ Resursa nu a fost găsită!', 'error'); 
-        return; 
-    }
-
-    const token = localStorage.getItem('accessToken');
-    if (!token) { 
-        window.location.href = '/'; 
-        return; 
-    }
-
-    currentPreviewId = id;
-    document.getElementById('preview-title').textContent = r.titlu;
-    document.getElementById('preview-download-btn').onclick = () => downloadResource(id);
-
-    const body = document.getElementById('preview-body');
-
-    body.innerHTML = `
-        <div style="text-align:center;padding:2rem;">
-            <i class="fas fa-spinner fa-spin" style="font-size:3rem;color:var(--primary);"></i>
-            <p style="margin-top:1rem;color:var(--text-secondary);">Se încarcă fișierul...</p>
-        </div>
-    `;
-
-    document.getElementById('preview-modal').classList.add('active');
-    document.body.style.overflow = 'hidden';
-
-    try {
-        // 1. Obține URL-ul direct
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 10000);
-        
-        const urlResponse = await fetch(`/api/resurse/${id}/url`, {
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-            },
-            signal: controller.signal
-        });
-        
-        clearTimeout(timeoutId);
-        
-        if (!urlResponse.ok) {
-            throw new Error(`Status: ${urlResponse.status}`);
-        }
-        
-        const data = await urlResponse.json();
-        console.log('📥 URL response:', data);
-        
-        const ext = r.original_name ? r.original_name.split('.').pop().toLowerCase() : '';
-        const fileType = r.tip || ext;
-        
-        if (data.direct && data.url) {
-            // Folosește URL-ul direct din Storage
-            if (fileType === 'pdf' || ext === 'pdf') {
-                body.innerHTML = `
-                    <div style="width:100%;height:70vh;border-radius:8px;overflow:hidden;border:1px solid var(--border-color);">
-                        <iframe src="${data.url}" style="width:100%;height:100%;border:none;"></iframe>
-                    </div>
-                    <div style="margin-top:0.8rem;display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;align-items:center;">
-                        <span style="font-size:0.85rem;color:var(--text-secondary);">📄 ${data.original_name || 'document.pdf'}</span>
-                        <button onclick="window.open('${data.url}', '_blank')" class="btn btn-primary btn-sm">
-                            <i class="fas fa-external-link-alt"></i> Deschide
-                        </button>
-                        <button onclick="window.open('${data.url}', '_blank')" class="btn btn-success btn-sm">
-                            <i class="fas fa-download"></i> Descarcă
-                        </button>
-                    </div>
-                `;
-            } else if (fileType === 'image' || ['jpg', 'jpeg', 'png', 'gif'].includes(ext)) {
-                body.innerHTML = `
-                    <img src="${data.url}" alt="${r.titlu}" style="max-width:100%;max-height:70vh;border-radius:8px;display:block;margin:0 auto;" />
-                    <div style="margin-top:0.5rem;font-size:0.85rem;color:var(--text-secondary);text-align:center;">
-                        🖼️ ${data.original_name || 'image'}
-                        <br>
-                        <button onclick="window.open('${data.url}', '_blank')" class="btn btn-success btn-sm" style="margin-top:0.5rem;">
-                            <i class="fas fa-download"></i> Descarcă
-                        </button>
-                    </div>
-                `;
-            } else {
-                body.innerHTML = `
-                    <div style="text-align:center;padding:2rem;">
-                        <i class="fas ${tipIconMap[r.tip] || 'fa-file'}" style="font-size:4rem;color:var(--primary);"></i>
-                        <h3 style="margin-top:1rem;">${r.titlu}</h3>
-                        <p style="color:var(--text-secondary);">Acest tip de fișier nu poate fi previzualizat direct.</p>
-                        <button class="btn btn-success" onclick="window.open('${data.url}', '_blank')" style="margin-top:1rem;">
-                            <i class="fas fa-download"></i> Descarcă
-                        </button>
-                    </div>
-                `;
-            }
-        } else if (data.file_data) {
-            // Fallback pentru resurse vechi (base64)
-            const fileBytes = atob(data.file_data);
-            const byteArray = new Uint8Array(fileBytes.length);
-            for (let i = 0; i < fileBytes.length; i++) {
-                byteArray[i] = fileBytes.charCodeAt(i);
-            }
-            const blob = new Blob([byteArray], { type: getMimeType(data.original_name) });
-            const url = URL.createObjectURL(blob);
+            console.log('🔍 Preview resource:', id);
             
-            if (currentPreviewBlobUrl) {
-                URL.revokeObjectURL(currentPreviewBlobUrl);
+            const r = resurse.find(item => item.id == id);
+            if (!r) { 
+                showToast('⚠️ Resursa nu a fost găsită!', 'error'); 
+                return; 
             }
-            currentPreviewBlobUrl = url;
-            
-            if (fileType === 'pdf' || ext === 'pdf') {
-                body.innerHTML = `
-                    <div style="width:100%;height:70vh;border-radius:8px;overflow:hidden;border:1px solid var(--border-color);">
-                        <iframe src="${url}" style="width:100%;height:100%;border:none;"></iframe>
-                    </div>
-                    <div style="margin-top:0.8rem;display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;align-items:center;">
-                        <span style="font-size:0.85rem;color:var(--text-secondary);">📄 ${data.original_name || 'document.pdf'}</span>
-                        <button onclick="window.open('${url}', '_blank')" class="btn btn-primary btn-sm">
-                            <i class="fas fa-external-link-alt"></i> Deschide
-                        </button>
-                    </div>
-                `;
-            } else if (fileType === 'image' || ['jpg', 'jpeg', 'png', 'gif'].includes(ext)) {
-                body.innerHTML = `
-                    <img src="${url}" alt="${r.titlu}" style="max-width:100%;max-height:70vh;border-radius:8px;display:block;margin:0 auto;" />
-                    <div style="margin-top:0.5rem;font-size:0.85rem;color:var(--text-secondary);text-align:center;">
-                        🖼️ ${data.original_name || 'image'}
-                    </div>
-                `;
-            } else {
-                body.innerHTML = `
-                    <div style="text-align:center;padding:2rem;">
-                        <i class="fas ${tipIconMap[r.tip] || 'fa-file'}" style="font-size:4rem;color:var(--primary);"></i>
-                        <h3 style="margin-top:1rem;">${r.titlu}</h3>
-                        <p style="color:var(--text-secondary);">Acest tip de fișier nu poate fi previzualizat direct.</p>
-                        <button class="btn btn-success" onclick="downloadResource(${r.id})" style="margin-top:1rem;">
-                            <i class="fas fa-download"></i> Descarcă
-                        </button>
-                    </div>
-                `;
-            }
-        } else {
-            throw new Error('Nu s-au găsit date pentru fișier');
-        }
-        
-    } catch (error) {
-        console.error('❌ Preview error:', error);
-        if (error.name === 'AbortError') {
-            showToast('⏱️ Timeout la încărcare', 'warning');
-        }
-        body.innerHTML = `
-            <div style="text-align:center;padding:2rem;color:var(--danger);">
-                <i class="fas fa-exclamation-circle" style="font-size:4rem;"></i>
-                <p style="margin-top:1rem;font-weight:600;">Eroare la încărcare</p>
-                <p style="font-size:0.85rem;color:var(--text-secondary);">${error.message}</p>
-                <button class="btn btn-primary" onclick="previewResource(${id})" style="margin-top:1rem;">
-                    <i class="fas fa-redo"></i> Încearcă din nou
-                </button>
-            </div>
-        `;
-    }
-}
-    async function downloadResource(id) {
-    console.log("downloadResource chemat cu id:", id);
-    
-    const downloadId = id || currentPreviewId;
-   
-    if (!downloadId) { 
-        showToast('⚠️ Nicio resursă selectată!', 'warning'); 
-        return; 
-    }
-    
-    const token = localStorage.getItem('accessToken');
-    if (!token) { 
-        window.location.href = '/'; 
-        return; 
-    }
-    
-    try {
-        // 1. Obține URL-ul direct
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 10000);
-        
-        const urlResponse = await fetch(`/api/resurse/${downloadId}/url`, {
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-            },
-            signal: controller.signal
-        });
-        
-        clearTimeout(timeoutId);
-        
-        if (!urlResponse.ok) {
-            throw new Error(`Status: ${urlResponse.status}`);
-        }
-        
-        const data = await urlResponse.json();
-        console.log('📥 Download URL:', data);
-        
-        if (data.direct && data.url) {
-            // Descarcă direct din Storage
-            const a = document.createElement('a');
-            a.href = data.url;
-            a.download = data.original_name || 'download';
-            a.target = '_blank';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            showToast('✅ Descărcare inițiată!');
-        } else if (data.file_data) {
-            // Fallback pentru resurse vechi
-            const fileBytes = atob(data.file_data);
-            const byteArray = new Uint8Array(fileBytes.length);
-            for (let i = 0; i < fileBytes.length; i++) {
-                byteArray[i] = fileBytes.charCodeAt(i);
-            }
-            const blob = new Blob([byteArray], { type: getMimeType(data.original_name) });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = data.original_name || 'download';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            showToast('✅ Fișierul s-a descărcat!');
-        } else {
-            throw new Error('Nu s-au găsit date pentru fișier');
-        }
-        
-    } catch (error) {
-        console.error('❌ Download error:', error);
-        if (error.name === 'AbortError') {
-            showToast('⏱️ Timeout la descărcare', 'warning');
-        } else {
-            showToast('⚠️ Eroare la descărcare: ' + error.message, 'error');
-        }
-    }
-}
 
-function getMimeType(filename) {
-    const ext = filename ? filename.split('.').pop().toLowerCase() : '';
-    const mimeTypes = {
-        'pdf': 'application/pdf',
-        'jpg': 'image/jpeg',
-        'jpeg': 'image/jpeg',
-        'png': 'image/png',
-        'gif': 'image/gif',
-        'txt': 'text/plain',
-        'cpp': 'text/plain',
-        'c': 'text/plain',
-        'py': 'text/plain',
-        'js': 'text/plain',
-        'html': 'text/html',
-        'doc': 'application/msword',
-        'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'ppt': 'application/vnd.ms-powerpoint',
-        'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-        'xls': 'application/vnd.ms-excel',
-        'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'zip': 'application/zip'
-    };
-    return mimeTypes[ext] || 'application/octet-stream';
-}
+            const token = localStorage.getItem('accessToken');
+            if (!token) { 
+                window.location.href = '/'; 
+                return; 
+            }
+
+            currentPreviewId = id;
+            document.getElementById('preview-title').textContent = r.titlu;
+            document.getElementById('preview-download-btn').onclick = () => downloadResource(id);
+
+            const body = document.getElementById('preview-body');
+
+            body.innerHTML = `
+                <div style="text-align:center;padding:2rem;">
+                    <i class="fas fa-spinner fa-spin" style="font-size:3rem;color:var(--primary);"></i>
+                    <p style="margin-top:1rem;color:var(--text-secondary);">Se încarcă fișierul...</p>
+                </div>
+            `;
+
+            document.getElementById('preview-modal').classList.add('active');
+            document.body.style.overflow = 'hidden';
+
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 10000);
+                
+                const urlResponse = await fetch(`/api/resurse/${id}/url`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    signal: controller.signal
+                });
+                
+                clearTimeout(timeoutId);
+                
+                if (!urlResponse.ok) {
+                    throw new Error(`Status: ${urlResponse.status}`);
+                }
+                
+                const data = await urlResponse.json();
+                console.log('📥 URL response:', data);
+                
+                const ext = r.original_name ? r.original_name.split('.').pop().toLowerCase() : '';
+                const fileType = r.tip || ext;
+                
+                if (data.direct && data.url) {
+                    // Folosește URL-ul direct din Storage
+                    if (fileType === 'pdf' || ext === 'pdf') {
+                        body.innerHTML = `
+                            <div style="width:100%;height:70vh;border-radius:8px;overflow:hidden;border:1px solid var(--border-color);">
+                                <iframe src="${data.url}" style="width:100%;height:100%;border:none;"></iframe>
+                            </div>
+                            <div style="margin-top:0.8rem;display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;align-items:center;">
+                                <span style="font-size:0.85rem;color:var(--text-secondary);">📄 ${data.original_name || 'document.pdf'}</span>
+                                <button onclick="window.open('${data.url}', '_blank')" class="btn btn-primary btn-sm">
+                                    <i class="fas fa-external-link-alt"></i> Deschide
+                                </button>
+                            </div>
+                        `;
+                    } else if (fileType === 'image' || ['jpg', 'jpeg', 'png', 'gif'].includes(ext)) {
+                        body.innerHTML = `
+                            <img src="${data.url}" alt="${r.titlu}" style="max-width:100%;max-height:70vh;border-radius:8px;display:block;margin:0 auto;" />
+                            <div style="margin-top:0.5rem;font-size:0.85rem;color:var(--text-secondary);text-align:center;">
+                                🖼️ ${data.original_name || 'image'}
+                            </div>
+                        `;
+                    } else {
+                        body.innerHTML = `
+                            <div style="text-align:center;padding:2rem;">
+                                <i class="fas ${tipIconMap[r.tip] || 'fa-file'}" style="font-size:4rem;color:var(--primary);"></i>
+                                <h3 style="margin-top:1rem;">${r.titlu}</h3>
+                                <p style="color:var(--text-secondary);">Acest tip de fișier nu poate fi previzualizat direct.</p>
+                                <button class="btn btn-success" onclick="window.open('${data.url}', '_blank')" style="margin-top:1rem;">
+                                    <i class="fas fa-download"></i> Descarcă
+                                </button>
+                            </div>
+                        `;
+                    }
+                } else if (data.file_data) {
+                    // Fallback pentru resurse vechi
+                    const fileBytes = atob(data.file_data);
+                    const byteArray = new Uint8Array(fileBytes.length);
+                    for (let i = 0; i < fileBytes.length; i++) {
+                        byteArray[i] = fileBytes.charCodeAt(i);
+                    }
+                    const blob = new Blob([byteArray], { type: getMimeType(data.original_name) });
+                    const url = URL.createObjectURL(blob);
+                    
+                    if (currentPreviewBlobUrl) {
+                        URL.revokeObjectURL(currentPreviewBlobUrl);
+                    }
+                    currentPreviewBlobUrl = url;
+                    
+                    if (fileType === 'pdf' || ext === 'pdf') {
+                        body.innerHTML = `
+                            <div style="width:100%;height:70vh;border-radius:8px;overflow:hidden;border:1px solid var(--border-color);">
+                                <iframe src="${url}" style="width:100%;height:100%;border:none;"></iframe>
+                            </div>
+                            <div style="margin-top:0.8rem;display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;align-items:center;">
+                                <span style="font-size:0.85rem;color:var(--text-secondary);">📄 ${data.original_name || 'document.pdf'}</span>
+                                <button onclick="window.open('${url}', '_blank')" class="btn btn-primary btn-sm">
+                                    <i class="fas fa-external-link-alt"></i> Deschide
+                                </button>
+                            </div>
+                        `;
+                    } else if (fileType === 'image' || ['jpg', 'jpeg', 'png', 'gif'].includes(ext)) {
+                        body.innerHTML = `
+                            <img src="${url}" alt="${r.titlu}" style="max-width:100%;max-height:70vh;border-radius:8px;display:block;margin:0 auto;" />
+                            <div style="margin-top:0.5rem;font-size:0.85rem;color:var(--text-secondary);text-align:center;">
+                                🖼️ ${data.original_name || 'image'}
+                            </div>
+                        `;
+                    } else {
+                        body.innerHTML = `
+                            <div style="text-align:center;padding:2rem;">
+                                <i class="fas ${tipIconMap[r.tip] || 'fa-file'}" style="font-size:4rem;color:var(--primary);"></i>
+                                <h3 style="margin-top:1rem;">${r.titlu}</h3>
+                                <p style="color:var(--text-secondary);">Acest tip de fișier nu poate fi previzualizat direct.</p>
+                                <button class="btn btn-success" onclick="downloadResource(${r.id})" style="margin-top:1rem;">
+                                    <i class="fas fa-download"></i> Descarcă
+                                </button>
+                            </div>
+                        `;
+                    }
+                } else {
+                    throw new Error('Nu s-au găsit date pentru fișier');
+                }
+                
+            } catch (error) {
+                console.error('❌ Preview error:', error);
+                if (error.name === 'AbortError') {
+                    showToast('⏱️ Timeout la încărcare', 'warning');
+                }
+                body.innerHTML = `
+                    <div style="text-align:center;padding:2rem;color:var(--danger);">
+                        <i class="fas fa-exclamation-circle" style="font-size:4rem;"></i>
+                        <p style="margin-top:1rem;font-weight:600;">Eroare la încărcare</p>
+                        <p style="font-size:0.85rem;color:var(--text-secondary);">${error.message}</p>
+                        <button class="btn btn-primary" onclick="previewResource(${id})" style="margin-top:1rem;">
+                            <i class="fas fa-redo"></i> Încearcă din nou
+                        </button>
+                    </div>
+                `;
+            }
+        }
+
+        // ============================================================
+        // DOWNLOAD
+        // ============================================================
+        async function downloadResource(id) {
+            const downloadId = id || currentPreviewId;
+           
+            if (!downloadId) { 
+                showToast('⚠️ Nicio resursă selectată!', 'warning'); 
+                return; 
+            }
+            
+            const token = localStorage.getItem('accessToken');
+            if (!token) { 
+                window.location.href = '/'; 
+                return; 
+            }
+            
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 10000);
+                
+                const urlResponse = await fetch(`/api/resurse/${downloadId}/url`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    signal: controller.signal
+                });
+                
+                clearTimeout(timeoutId);
+                
+                if (!urlResponse.ok) {
+                    throw new Error(`Status: ${urlResponse.status}`);
+                }
+                
+                const data = await urlResponse.json();
+                
+                if (data.direct && data.url) {
+                    window.open(data.url, '_blank');
+                    showToast('✅ Descărcare inițiată!');
+                } else if (data.file_data) {
+                    const fileBytes = atob(data.file_data);
+                    const byteArray = new Uint8Array(fileBytes.length);
+                    for (let i = 0; i < fileBytes.length; i++) {
+                        byteArray[i] = fileBytes.charCodeAt(i);
+                    }
+                    const blob = new Blob([byteArray], { type: getMimeType(data.original_name) });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = data.original_name || 'download';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    showToast('✅ Fișierul s-a descărcat!');
+                } else {
+                    throw new Error('Nu s-au găsit date pentru fișier');
+                }
+                
+            } catch (error) {
+                console.error('❌ Download error:', error);
+                if (error.name === 'AbortError') {
+                    showToast('⏱️ Timeout la descărcare', 'warning');
+                } else {
+                    showToast('⚠️ Eroare la descărcare: ' + error.message, 'error');
+                }
+            }
+        }
+
+        function getMimeType(filename) {
+            const ext = filename ? filename.split('.').pop().toLowerCase() : '';
+            const mimeTypes = {
+                'pdf': 'application/pdf',
+                'jpg': 'image/jpeg',
+                'jpeg': 'image/jpeg',
+                'png': 'image/png',
+                'gif': 'image/gif',
+                'txt': 'text/plain',
+                'cpp': 'text/plain',
+                'c': 'text/plain',
+                'py': 'text/plain',
+                'js': 'text/plain',
+                'html': 'text/html',
+                'doc': 'application/msword',
+                'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'ppt': 'application/vnd.ms-powerpoint',
+                'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                'xls': 'application/vnd.ms-excel',
+                'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'zip': 'application/zip'
+            };
+            return mimeTypes[ext] || 'application/octet-stream';
+        }
+
+        // ============================================================
+        // ȘTERGE RESURSĂ
+        // ============================================================
+        async function stergeResursa(id) {
+            if (!confirm('Sigur dorești să ștergi această resursă?')) return;
+            
+            const token = localStorage.getItem('accessToken');
+            if (!token) { window.location.href = '/'; return; }
+            
+            try {
+                const response = await fetch(`/api/resurse/${id}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (response.ok) {
+                    showToast('✅ Resursa a fost ștearsă!');
+                    // Forțează reîncărcarea
+                    localStorage.removeItem('bibliotecaResurseCache');
+                    await incarcaResurse(true);
+                } else {
+                    const data = await response.json();
+                    showToast('⚠️ ' + (data.detail || 'Eroare la ștergere'), 'error');
+                }
+            } catch (error) {
+                showToast('⚠️ Eroare de conexiune: ' + error.message, 'error');
+            }
+        }
+
         // ============================================================
         // UPLOAD
         // ============================================================
@@ -1475,7 +1514,7 @@ function getMimeType(filename) {
                     stergeFisierSelectat();
                     document.getElementById('resource-titlu').value = '';
                     document.getElementById('resource-desc').value = '';
-                    // Forțează reîncărcarea
+                    localStorage.removeItem('bibliotecaResurseCache');
                     await incarcaResurse(true);
                 } else {
                     showToast('⚠️ ' + (data.detail || 'Eroare la încărcare'), 'error');
@@ -1542,42 +1581,29 @@ function getMimeType(filename) {
             }, 3000);
         }
 
+        // ============================================================
+        // CLOSE PREVIEW
+        // ============================================================
         function closePreview() {
-    console.log('🔒 Închidere preview...');
-    
-    const modal = document.getElementById('preview-modal');
-    const body = document.getElementById('preview-body');
-    
-    // 1. Elimină class-ul active
-    modal.classList.remove('active');
-    
-    // 2. Eliberează scroll-ul
-    document.body.style.overflow = '';
-    document.body.style.paddingRight = '';
-    
-    // 3. Golește conținutul
-    body.innerHTML = '';
-    
-    // 4. Eliberează URL-urile Blob
-    if (currentPreviewBlobUrl) {
-        try {
-            URL.revokeObjectURL(currentPreviewBlobUrl);
-        } catch (e) {
-            console.warn('Eroare la revocarea URL:', e);
+            const modal = document.getElementById('preview-modal');
+            const body = document.getElementById('preview-body');
+            
+            modal.classList.remove('active');
+            document.body.style.overflow = '';
+            document.body.style.paddingRight = '';
+            body.innerHTML = '';
+            
+            if (currentPreviewBlobUrl) {
+                try {
+                    URL.revokeObjectURL(currentPreviewBlobUrl);
+                } catch (e) {
+                    console.warn('Eroare la revocarea URL:', e);
+                }
+                currentPreviewBlobUrl = null;
+            }
+            
+            currentPreviewId = null;
         }
-        currentPreviewBlobUrl = null;
-    }
-    
-    // 5. Resetează ID-ul curent
-    currentPreviewId = null;
-    
-    // 6. Forțează garbage collection (opțional)
-    if (window.gc) {
-        window.gc();
-    }
-    
-    console.log('✅ Preview închis cu succes');
-}
 
         // ============================================================
         // INIT
@@ -1627,17 +1653,16 @@ function getMimeType(filename) {
 
         document.addEventListener('keydown', e => { if (e.key === 'Escape') closePreview(); });
         document.getElementById('preview-modal').addEventListener('click', function(e) {
-                if (e.target === this) {
-                    closePreview();
-                }
-});
-
-            document.querySelector('#preview-modal .close-btn').addEventListener('click', function(e) {
-                e.preventDefault();
-                e.stopPropagation();
+            if (e.target === this) {
                 closePreview();
-            });
+            }
+        });
+        document.querySelector('#preview-modal .close-btn').addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            closePreview();
+        });
     </script>
 
-</body>
+</body> 
 </html>
