@@ -1201,25 +1201,40 @@ let numeUtilizator = '';
 // ÎNCARCĂ ROLUL UTILIZATORULUI
 // ============================================================
 async function incarcaRolUtilizator() {
-    try {
-        const response = await fetch('/api/user', {
-            method: 'GET',
-            headers: { 'Content-Type': 'application/json' }
-        });
-        
-        if (response.ok) {
-            const data = await response.json();
-            rolUtilizator = data.role || 'student';
-            numeUtilizator = data.name || data.email || 'Utilizator';
-        } else {
+    const token = localStorage.getItem('accessToken');
+    if (!token) {
+        // Guest mode: use or generate a persistent guest name so created exercises are attributed and visible
+        rolUtilizator = 'guest';
+        numeUtilizator = localStorage.getItem('numeUtilizator');
+        if (!numeUtilizator) {
+            const short = Math.random().toString(36).substr(2, 4).toUpperCase();
+            numeUtilizator = `Guest-${short}`;
+            localStorage.setItem('numeUtilizator', numeUtilizator);
+        }
+        localStorage.setItem('rolUtilizator', rolUtilizator);
+    } else {
+        try {
+            const response = await fetch('/api/user', {
+                method: 'GET',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }
+            });
+            if (response.ok) {
+                const data = await response.json();
+                rolUtilizator = data.role || 'student';
+                numeUtilizator = data.name || data.email || 'Utilizator';
+                localStorage.setItem('rolUtilizator', rolUtilizator);
+                localStorage.setItem('numeUtilizator', numeUtilizator);
+            } else {
+                // fallback
+                const savedRole = localStorage.getItem('rolUtilizator');
+                rolUtilizator = savedRole || 'student';
+                numeUtilizator = localStorage.getItem('numeUtilizator') || 'Utilizator';
+            }
+        } catch (error) {
             const savedRole = localStorage.getItem('rolUtilizator');
             rolUtilizator = savedRole || 'student';
             numeUtilizator = localStorage.getItem('numeUtilizator') || 'Utilizator';
         }
-    } catch (error) {
-        const savedRole = localStorage.getItem('rolUtilizator');
-        rolUtilizator = savedRole || 'student';
-        numeUtilizator = localStorage.getItem('numeUtilizator') || 'Utilizator';
     }
     
     actualizeazaUI();
@@ -1279,11 +1294,37 @@ function incarcaExercitiiComunitate() {
     return allExercitii;
 }
 
+// Încearcă să încarce exercițiile de pe server; returnează true dacă s-au încărcat
+async function fetchExercitiiServer() {
+    const token = localStorage.getItem('accessToken');
+    try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
+        const response = await fetch('/api/exercitii', { headers });
+        if (response.ok) {
+            const data = await response.json();
+            const lista = data.exercitii || data || [];
+            if (Array.isArray(lista) && lista.length > 0) {
+                allExercitii = lista;
+                localStorage.setItem('exercitiiComunitate', JSON.stringify(allExercitii));
+                document.getElementById('ex-count').textContent = allExercitii.length;
+                return true;
+            }
+        }
+    } catch (e) {
+        console.warn('⚠️ Nu am putut încărca exercițiile de pe server:', e);
+    }
+    return false;
+}
+
 // ============================================================
 // GENEREAZĂ TEST
 // ============================================================
-function genereazaTest() {
-    allExercitii = incarcaExercitiiComunitate();
+async function genereazaTest() {
+    // Încearcă întâi serverul, altfel folosește localStorage
+    const gotFromServer = await fetchExercitiiServer();
+    if (!gotFromServer) allExercitii = incarcaExercitiiComunitate();
     
     const topic = document.getElementById('topic-select').value;
     const count = parseInt(document.getElementById('count-select').value);
