@@ -197,6 +197,16 @@
             transform: translateY(-2px) scale(1.02);
             box-shadow: 0 8px 25px rgba(243, 156, 18, 0.35);
         }
+        .btn-danger {
+            background: linear-gradient(135deg, var(--danger), #c0392b);
+            color: white;
+            border-color: transparent;
+        }
+        .btn-danger:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 8px 25px rgba(231, 76, 60, 0.35);
+        }
+        .btn-sm { padding: 0.3rem 0.7rem; font-size: 0.75rem; }
         
         /* ===== CARDS ===== */
         .card {
@@ -448,6 +458,7 @@
             background: var(--bg-input);
             border-radius: 8px;
             border: 1px solid var(--border-color);
+            flex-wrap: wrap;
         }
         .sync-status .dot {
             width: 10px;
@@ -463,6 +474,11 @@
         }
         .sync-status .dot.error {
             background: var(--danger);
+        }
+        .sync-status .sync-actions {
+            display: flex;
+            gap: 0.3rem;
+            margin-left: auto;
         }
         
         /* ===== TOAST ===== */
@@ -510,6 +526,12 @@
             
             .stats-row {
                 grid-template-columns: 1fr 1fr;
+            }
+            
+            .sync-status .sync-actions {
+                margin-left: 0;
+                width: 100%;
+                justify-content: flex-start;
             }
         }
         
@@ -582,6 +604,11 @@
             <div class="sync-status" id="sync-status">
                 <span class="dot" id="sync-dot"></span>
                 <span id="sync-text">Se încarcă datele...</span>
+                <div class="sync-actions">
+                    <button class="btn btn-primary btn-sm" onclick="sincronizeazaExerciții()">
+                        <i class="fas fa-sync"></i> Sincronizează
+                    </button>
+                </div>
             </div>
             
             <div class="role-guidance">
@@ -850,6 +877,77 @@
     }
 
     // ============================================================
+    // SINCRONIZEAZĂ EXERCIȚIILE DIN localStorage ÎN BAZA DE DATE
+    // ============================================================
+    async function sincronizeazaExerciții() {
+        const token = localStorage.getItem('accessToken');
+        if (!token) {
+            showToast('⚠️ Nu ești autentificat!', 'error');
+            return;
+        }
+        
+        // Citim exercițiile din localStorage
+        let exercitiiLocale = [];
+        try {
+            exercitiiLocale = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
+        } catch (e) {
+            exercitiiLocale = [];
+        }
+        
+        if (exercitiiLocale.length === 0) {
+            showToast('⚠️ Nu există exerciții în localStorage de sincronizat!', 'error');
+            return;
+        }
+        
+        const syncBtn = document.querySelector('.sync-status .btn');
+        const originalText = syncBtn.innerHTML;
+        syncBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Se sincronizează...';
+        syncBtn.disabled = true;
+        
+        try {
+            let salvate = 0;
+            let existente = 0;
+            
+            // Trimitem fiecare exercițiu la server
+            for (const exercitiu of exercitiiLocale) {
+                try {
+                    const response = await fetch('/api/exercitii', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${token}`,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(exercitiu)
+                    });
+                    
+                    if (response.ok) {
+                        salvate++;
+                    } else if (response.status === 409) {
+                        // Exercițiu deja existent
+                        existente++;
+                    } else {
+                        console.warn(`⚠️ Exercițiul nu a putut fi salvat:`, exercitiu.text.substring(0, 50));
+                    }
+                } catch (err) {
+                    console.warn('⚠️ Eroare la salvarea exercițiului:', err);
+                }
+            }
+            
+            showToast(`✅ Sincronizare completă: ${salvate} exerciții salvate, ${existente} deja existente`);
+            
+            // Reîncărcăm statisticile
+            await incarcaStatistici();
+            
+        } catch (error) {
+            console.error('❌ Eroare la sincronizare:', error);
+            showToast('❌ Eroare la sincronizarea exercițiilor!', 'error');
+        } finally {
+            syncBtn.innerHTML = originalText;
+            syncBtn.disabled = false;
+        }
+    }
+
+    // ============================================================
     // ÎNCARCĂ STATISTICI DIN API
     // ============================================================
     async function incarcaStatistici() {
@@ -868,7 +966,7 @@
         let dataSource = 'local';
         
         try {
-            // ÎNCEARCĂ MAI ÎNTÂI API-UL
+            // ÎNCEARCĂ API-UL
             if (token) {
                 try {
                     const response = await fetch('/api/exercitii', {
@@ -881,50 +979,47 @@
                     
                     if (response.ok) {
                         const data = await response.json();
-                        // Găsește array-ul de exerciții
                         if (data && data.exercitii && Array.isArray(data.exercitii)) {
                             totalExercitii = data.exercitii.length;
-                            // Salvează în localStorage pentru backup
                             localStorage.setItem('exercitiiComunitate', JSON.stringify(data.exercitii));
+                            dataSource = 'api';
                         } else if (Array.isArray(data)) {
                             totalExercitii = data.length;
                             localStorage.setItem('exercitiiComunitate', JSON.stringify(data));
+                            dataSource = 'api';
                         } else {
-                            // Caută recursiv un array în obiect
+                            // Caută un array în răspuns
                             let found = false;
                             for (const key in data) {
                                 if (Array.isArray(data[key]) && data[key].length > 0) {
                                     totalExercitii = data[key].length;
                                     localStorage.setItem('exercitiiComunitate', JSON.stringify(data[key]));
                                     found = true;
+                                    dataSource = 'api';
                                     break;
                                 }
                             }
                             if (!found) {
-                                console.warn('⚠️ Nu s-a găsit array de exerciții în răspuns');
-                                // Folosește localStorage ca backup
                                 const localEx = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
                                 totalExercitii = localEx.length;
+                                dataSource = 'local (backup)';
                             }
                         }
-                        dataSource = 'api';
-                        console.log(`✅ Încărcate ${totalExercitii} exerciții din API`);
+                        console.log(`📊 Încărcate ${totalExercitii} exerciții din API`);
                     } else {
-                        console.warn('⚠️ API a returnat status:', response.status);
-                        // Folosește localStorage ca backup
+                        // API a returnat eroare
                         const localEx = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
                         totalExercitii = localEx.length;
-                        dataSource = 'local (backup)';
+                        dataSource = `local (${response.status})`;
                     }
                 } catch (apiError) {
                     console.warn('⚠️ Eroare la API:', apiError);
-                    // Folosește localStorage ca backup
                     const localEx = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
                     totalExercitii = localEx.length;
                     dataSource = 'local (backup)';
                 }
             } else {
-                // Fără token, folosește localStorage
+                // Fără token
                 const localEx = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
                 totalExercitii = localEx.length;
                 dataSource = 'local';
@@ -984,6 +1079,9 @@
             if (dataSource === 'api') {
                 syncDot.className = 'dot online';
                 syncText.textContent = `✅ Sincronizat cu serverul (${totalExercitii} exerciții)`;
+            } else if (dataSource.includes('local') && totalExercitii > 0) {
+                syncDot.className = 'dot offline';
+                syncText.textContent = `⚠️ Date locale (${totalExercitii} exerciții) - Apasă "Sincronizează" pentru a le salva pe server`;
             } else {
                 syncDot.className = 'dot offline';
                 syncText.textContent = `⚠️ Date locale (${totalExercitii} exerciții) - Conectează-te la server pentru sincronizare`;
@@ -994,7 +1092,6 @@
         } catch (error) {
             console.error('❌ Eroare la încărcarea statisticilor:', error);
             
-            // Setează valori implicite
             document.getElementById('stat-exercitii').textContent = '0';
             document.getElementById('stat-variante').textContent = '0';
             document.getElementById('stat-rezolvate').textContent = '0';
