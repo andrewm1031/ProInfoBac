@@ -479,7 +479,7 @@
                     <i class="fas fa-moon" id="theme-icon"></i>
                     <span id="theme-text">Dark</span>
                 </button>
-                <button class="btn btn-outline" onclick="window.location.href='/'">
+                <button id="logout-btn" class="btn btn-outline" onclick="window.location.href='/'">
                     <i class="fas fa-sign-out-alt"></i> Logout
                 </button>
             </div>
@@ -573,18 +573,35 @@ int main() {
             document.getElementById('theme-icon').className = saved === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
             document.getElementById('theme-text').textContent = saved === 'dark' ? 'Light' : 'Dark';
             
-            // Încarcă rolul utilizatorului
-            const role = localStorage.getItem('rolUtilizator') || 'student';
+            // Încarcă rolul utilizatorului (tratăm lipsa token-ului ca guest)
+            const token = localStorage.getItem('accessToken');
+            let role = 'guest';
+            if (token) {
+                role = localStorage.getItem('rolUtilizator') || 'student';
+            } else {
+                role = localStorage.getItem('rolUtilizator') || 'guest';
+                if (!localStorage.getItem('numeUtilizator')) localStorage.setItem('numeUtilizator', 'Guest');
+            }
+
             const badge = document.getElementById('role-badge');
             const roleText = document.getElementById('role-text');
+            const logoutBtn = document.getElementById('logout-btn');
+
             if (role === 'teacher') {
                 badge.className = 'role-badge teacher';
                 badge.querySelector('i').className = 'fas fa-chalkboard-teacher';
                 roleText.textContent = 'Profesor';
+                if (logoutBtn) logoutBtn.style.display = 'inline-flex';
+            } else if (role === 'guest') {
+                badge.className = 'role-badge guest';
+                badge.querySelector('i').className = 'fas fa-user';
+                roleText.textContent = 'Guest';
+                if (logoutBtn) logoutBtn.style.display = 'none';
             } else {
                 badge.className = 'role-badge student';
                 badge.querySelector('i').className = 'fas fa-user-graduate';
                 roleText.textContent = 'Elev';
+                if (logoutBtn) logoutBtn.style.display = 'inline-flex';
             }
         });
 
