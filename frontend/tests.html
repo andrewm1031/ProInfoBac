@@ -1782,10 +1782,9 @@ function publicaExercitiu() {
     
     const previewImg = document.getElementById('nou-image-preview-img');
     let imageData = null;
-    if (previewImg.src && previewImg.src !== '' && 
-        previewImg.src !== 'http://localhost/' && 
-        previewImg.src !== 'about:blank') {
-        imageData = previewImg.src;
+    const previewSrc = previewImg.src || '';
+    if (previewSrc.startsWith('data:image/')) {
+        imageData = previewSrc;
     }
     
     if (!text) {
@@ -2015,7 +2014,7 @@ function incarcaBiblioteca() {
         const subiectNume = ex.subiect === 's1' ? 'Subiectul I - Grilă' : (ex.subiect === 's2' ? 'Subiectul II - Pseudocod' : 'Subiectul III - Programare');
         const capitolDisplay = capitolNume[ex.capitol] || ex.capitol || 'Necunoscut';
         
-        const imageHtml = (ex.imageData && ex.imageData !== '' && ex.imageData !== 'null' && ex.imageData !== 'undefined') 
+        const imageHtml = hasValidImage(ex.imageData)
             ? `<div class="biblioteca-image"><img src="${ex.imageData}" /></div>` 
             : '';
         
