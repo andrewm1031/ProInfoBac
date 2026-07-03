@@ -130,6 +130,15 @@ def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
     except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Token invalid sau expirat")
 
+
+def verify_token_optional(credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)):
+    if not credentials or not credentials.credentials:
+        return None
+    try:
+        return jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
+    except jwt.PyJWTError:
+        return None
+
 # ============================================================
 # MODELE
 # ============================================================
@@ -219,7 +228,7 @@ def get_mime_type(filename: str) -> str:
 # 1. GET /api/exercitii - Returnează toate exercițiile
 @app.get("/api/exercitii")
 async def get_exercitii(
-    payload: dict = Depends(verify_token),
+    payload: Optional[dict] = Depends(verify_token_optional),
     capitol: Optional[str] = Query(None, description="Filtrare după capitol"),
     subiect: Optional[str] = Query(None, description="Filtrare după subiect (s1, s2, s3)")
 ):
