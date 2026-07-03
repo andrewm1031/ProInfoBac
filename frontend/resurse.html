@@ -999,6 +999,11 @@
                 badge.querySelector('i').className = 'fas fa-chalkboard-teacher';
                 text.textContent = 'Profesor';
                 uploadSection.style.display = 'block';
+            } else if (rolUtilizator === 'guest') {
+                badge.className = 'role-badge guest';
+                badge.querySelector('i').className = 'fas fa-user';
+                text.textContent = 'Guest';
+                uploadSection.style.display = 'none';
             } else {
                 badge.className = 'role-badge student';
                 badge.querySelector('i').className = 'fas fa-user-graduate';

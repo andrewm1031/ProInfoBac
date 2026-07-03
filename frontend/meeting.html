@@ -556,6 +556,10 @@
                 badge.className = 'role-badge teacher';
                 if (icon) icon.className = 'fas fa-chalkboard-teacher';
                 badge.innerHTML = '<i class="fas fa-chalkboard-teacher"></i> Profesor';
+            } else if (role === 'guest') {
+                badge.className = 'role-badge guest';
+                if (icon) icon.className = 'fas fa-user';
+                badge.innerHTML = '<i class="fas fa-user"></i> Guest';
             } else {
                 badge.className = 'role-badge student';
                 if (icon) icon.className = 'fas fa-user-graduate';

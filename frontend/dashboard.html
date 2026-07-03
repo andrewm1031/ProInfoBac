@@ -840,10 +840,10 @@
             roleText.textContent = 'Profesor';
             welcomeName.textContent = name || 'Profesor';
         } else if (role === 'guest') {
-            badge.className = 'role-badge student';
-            icon.className = 'fas fa-user-graduate';
-            roleText.textContent = 'Elev';
-            welcomeName.textContent = name || 'Elev';
+            badge.className = 'role-badge guest';
+            icon.className = 'fas fa-user';
+            roleText.textContent = 'Guest';
+            welcomeName.textContent = name || 'Guest';
         } else {
             badge.className = 'role-badge student';
             icon.className = 'fas fa-user-graduate';

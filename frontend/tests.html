@@ -1205,12 +1205,9 @@ async function incarcaRolUtilizator() {
     if (!token) {
         // Guest mode: use or generate a persistent guest name so created exercises are attributed and visible
         rolUtilizator = 'guest';
-        numeUtilizator = localStorage.getItem('numeUtilizator');
-        if (!numeUtilizator) {
-            const short = Math.random().toString(36).substr(2, 4).toUpperCase();
-            numeUtilizator = `Guest-${short}`;
-            localStorage.setItem('numeUtilizator', numeUtilizator);
-        }
+        // Use a plain 'Guest' display name for non-authenticated users
+        numeUtilizator = 'Guest';
+        localStorage.setItem('numeUtilizator', numeUtilizator);
         localStorage.setItem('rolUtilizator', rolUtilizator);
     } else {
         try {
@@ -1238,6 +1235,9 @@ async function incarcaRolUtilizator() {
     }
     
     actualizeazaUI();
+    // Ascunde tab-ul de creare exercițiu pentru guest
+    const createTab = document.getElementById('tab-creeaza');
+    if (createTab) createTab.style.display = (rolUtilizator === 'guest') ? 'none' : '';
 }
 
 // ============================================================
@@ -1251,6 +1251,10 @@ function actualizeazaUI() {
         roleBadge.className = 'role-badge teacher';
         roleBadge.querySelector('i').className = 'fas fa-chalkboard-teacher';
         roleText.textContent = 'Profesor';
+    } else if (rolUtilizator === 'guest') {
+        roleBadge.className = 'role-badge guest';
+        roleBadge.querySelector('i').className = 'fas fa-user';
+        roleText.textContent = 'Guest';
     } else {
         roleBadge.className = 'role-badge student';
         roleBadge.querySelector('i').className = 'fas fa-user-graduate';
@@ -1815,6 +1819,10 @@ function runCode() {
 // PUBLICĂ EXERCIȚIU - CU BAREM ȘI VERIFICARE DUBLURI
 // ============================================================
 function publicaExercitiu() {
+    if (rolUtilizator === 'guest') {
+        showToast('⚠️ Trebuie să fii autentificat pentru a publica exerciții.');
+        return;
+    }
     const capitol = document.getElementById('nou-capitol').value;
     const subiect = document.getElementById('nou-subiect').value;
     const text = document.getElementById('nou-text').value.trim();
