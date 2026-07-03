@@ -1362,7 +1362,7 @@ function displayTestList() {
                 </div>
             </div>
             <p style="font-size:0.9rem;">${q.text.substring(0, 120)}${q.text.length > 120 ? '...' : ''}</p>
-            ${q.imageData && q.imageData !== '' ? `<div style="margin-top:0.3rem;"><img src="${q.imageData}" style="max-height:80px; border-radius:4px; border:1px solid var(--border-color);" /></div>` : ''}
+            ${hasValidImage(q.imageData) ? `<div style="margin-top:0.3rem;"><img src="${q.imageData}" style="max-height:80px; border-radius:4px; border:1px solid var(--border-color);" /></div>` : ''}
         </div>
     `).join('');
 }
@@ -1372,6 +1372,16 @@ function getSubiecteCount() {
     const s2 = currentTest.questions.filter(q => q.subiect === 's2').length;
     const s3 = currentTest.questions.filter(q => q.subiect === 's3').length;
     return `S1: ${s1} | S2: ${s2} | S3: ${s3}`;
+}
+
+function hasValidImage(imageData) {
+    return imageData &&
+        imageData !== '' &&
+        imageData !== 'null' &&
+        imageData !== 'undefined' &&
+        imageData !== 'about:blank' &&
+        imageData !== 'http://localhost/' &&
+        imageData !== 'http://localhost';
 }
 
 function selectQuestion(index) {
@@ -1438,9 +1448,9 @@ function loadQuestion(index) {
     document.getElementById('q-text').textContent = q.text;
     document.getElementById('q-subtitle').textContent = q.subtitle || '';
     
-    // Afișează imaginea DOAR dacă există și nu este goală
+    // Afișează imaginea DOAR dacă există și nu este invalidă
     const imageContainer = document.getElementById('q-image-container');
-    const hasImage = q.imageData && q.imageData !== '' && q.imageData !== 'null' && q.imageData !== 'undefined';
+    const hasImage = hasValidImage(q.imageData);
     
     if (hasImage) {
         imageContainer.innerHTML = `<img src="${q.imageData}" class="question-image" alt="Imagine exercițiu">`;
