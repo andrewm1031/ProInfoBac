@@ -527,7 +527,13 @@
                     <i class="fas fa-moon" id="theme-icon"></i>
                     <span id="theme-text">Dark</span>
                 </button>
-                <button class="btn btn-outline" onclick="window.location.href='/'">
+                <button class="btn btn-outline" id="account-btn" onclick="window.location.href='/profile'" style="display:none;">
+                    <i class="fas fa-user-circle"></i> Contul meu
+                </button>
+                <button class="btn btn-outline" id="login-btn" onclick="window.location.href='/'" style="display:none;">
+                    <i class="fas fa-sign-in-alt"></i> Autentificare
+                </button>
+                <button class="btn btn-outline" id="logout-btn" onclick="logoutUser()" style="display:none;">
                     <i class="fas fa-sign-out-alt"></i> Logout
                 </button>
             </div>
@@ -538,7 +544,10 @@
             <div class="breadcrumb">Dashboard</div>
             <h1 class="page-title">👋 Bun venit, <span id="welcome-name">elev</span>!</h1>
             <p class="page-description">Alege rapid unde vrei să lucrezi: cod, meeting online, teste, variante Bac sau resurse de învățare.</p>
-            
+            <div class="account-banner" id="account-banner" style="display:none; margin-top:1rem; padding:1rem; border:1px solid var(--border-color); border-radius:var(--radius); background:var(--bg-input);">
+                <strong id="account-welcome">Bun venit, utilizator!</strong>
+                <p style="margin:0.5rem 0 0 0; color:var(--text-secondary);" id="account-summary">Vezi detalii despre progresul tău și rolul din aplicație.</p>
+            </div>
             <!-- Stats -->
             <div class="stats-row">
                 <div class="stat-item">
@@ -690,15 +699,54 @@
     }
 
     // ============================================================
+    // GESTIONEAZĂ STAREA DE AUTENTIFICARE ȘI UI
+    // ============================================================
+    function setAuthUI(isLoggedIn, role, name) {
+        const accountBtn = document.getElementById('account-btn');
+        const loginBtn = document.getElementById('login-btn');
+        const logoutBtn = document.getElementById('logout-btn');
+        const accountBanner = document.getElementById('account-banner');
+        const accountWelcome = document.getElementById('account-welcome');
+        const accountSummary = document.getElementById('account-summary');
+
+        if (isLoggedIn) {
+            accountBtn.style.display = 'inline-flex';
+            logoutBtn.style.display = 'inline-flex';
+            loginBtn.style.display = 'none';
+            accountBanner.style.display = 'block';
+
+            accountWelcome.textContent = `Bun venit, ${name || 'utilizator'}!`;
+            accountSummary.textContent = role === 'teacher'
+                ? 'Rol: Profesor. Progresul tău este salvat automat.'
+                : 'Rol: Elev. Progresul tău este salvat și sincronizat.';
+        } else {
+            accountBtn.style.display = 'none';
+            logoutBtn.style.display = 'none';
+            loginBtn.style.display = 'inline-flex';
+            accountBanner.style.display = 'block';
+
+            accountWelcome.textContent = 'Folosești aplicația ca Guest';
+            accountSummary.textContent = 'Progresul nu este salvat. Autentifică-te ca să-ți păstrezi rezultatele.';
+        }
+    }
+
+    function logoutUser() {
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('rolUtilizator');
+        localStorage.removeItem('numeUtilizator');
+        setAuthUI(false);
+        window.location.href = '/';
+    }
+
+    // ============================================================
     // VERIFICĂ TOKEN-UL LA ÎNCĂRCARE
     // ============================================================
     async function verificaToken() {
         const token = localStorage.getItem('accessToken');
         
         if (!token) {
-            console.log('🔒 Token lipsă, redirecționez la login...');
-            localStorage.clear();
-            window.location.href = '/login';
+            console.log('ℹ️ Mod guest: nu există token.');
+            setAuthUI(false);
             return false;
         }
         
@@ -716,13 +764,16 @@
                 return true;
             } else {
                 console.log('❌ Token invalid sau expirat');
-                localStorage.clear();
-                window.location.href = '/login';
+                localStorage.removeItem('accessToken');
+                localStorage.removeItem('rolUtilizator');
+                localStorage.removeItem('numeUtilizator');
+                setAuthUI(false);
                 return false;
             }
         } catch (error) {
             console.error('❌ Eroare la verificare token:', error);
-            return true;
+            setAuthUI(false);
+            return false;
         }
     }
 
@@ -733,7 +784,8 @@
         const token = localStorage.getItem('accessToken');
         
         if (!token) {
-            window.location.href = '/login';
+            actualizeazaUI('guest', 'Guest');
+            actualizeazaCardCreator('student');
             return;
         }
         
@@ -756,14 +808,20 @@
                 
                 actualizeazaUI(role, name);
                 actualizeazaCardCreator(role);
+                setAuthUI(true, role, name);
             } else if (response.status === 401) {
-                localStorage.clear();
-                window.location.href = '/login';
+                localStorage.removeItem('accessToken');
+                localStorage.removeItem('rolUtilizator');
+                localStorage.removeItem('numeUtilizator');
+                actualizeazaUI('guest', 'Guest');
+                actualizeazaCardCreator('student');
+                setAuthUI(false);
             } else {
                 const role = localStorage.getItem('rolUtilizator') || 'student';
                 const name = localStorage.getItem('numeUtilizator') || 'Utilizator';
                 actualizeazaUI(role, name);
                 actualizeazaCardCreator(role);
+                setAuthUI(true, role, name);
             }
         } catch (error) {
             console.error('Eroare la verificare rol:', error);
@@ -771,6 +829,7 @@
             const name = localStorage.getItem('numeUtilizator') || 'Utilizator';
             actualizeazaUI(role, name);
             actualizeazaCardCreator(role);
+            setAuthUI(!!localStorage.getItem('accessToken'), role, name);
         }
     }
 
@@ -787,12 +846,17 @@
             badge.className = 'role-badge teacher';
             icon.className = 'fas fa-chalkboard-teacher';
             roleText.textContent = 'Profesor';
-            welcomeName.textContent = name || 'profesor';
+            welcomeName.textContent = name || 'Profesor';
+        } else if (role === 'guest') {
+            badge.className = 'role-badge';
+            icon.className = 'fas fa-user';
+            roleText.textContent = 'Guest';
+            welcomeName.textContent = 'Guest';
         } else {
             badge.className = 'role-badge student';
             icon.className = 'fas fa-user-graduate';
             roleText.textContent = 'Elev';
-            welcomeName.textContent = name || 'elev';
+            welcomeName.textContent = name || 'Elev';
         }
     }
 
@@ -988,11 +1052,7 @@
         document.getElementById('theme-icon').className = saved === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
         document.getElementById('theme-text').textContent = saved === 'dark' ? 'Light' : 'Dark';
         
-        const tokenValid = await verificaToken();
-        if (!tokenValid) {
-            return;
-        }
-        
+        await verificaToken();
         await verificaRol();
         await incarcaStatistici();
         

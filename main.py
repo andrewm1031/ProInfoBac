@@ -987,6 +987,8 @@ def serve_tests(): return FileResponse(BASE_DIR / "frontend" / "tests.html")
 def serve_creator(): return FileResponse(BASE_DIR / "frontend" / "creator.html")
 @app.get("/resurse")
 def serve_resurse(): return FileResponse(BASE_DIR / "frontend" / "resurse.html")
+@app.get("/profile")
+def serve_profile(): return FileResponse(BASE_DIR / "frontend" / "profile.html")
 
 # ============================================================
 # VERIFY TOKEN
