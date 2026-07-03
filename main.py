@@ -1,6 +1,6 @@
 from pathlib import Path
 from typing import List, Optional
-from fastapi import FastAPI, HTTPException, Depends, File, UploadFile, Form, Query
+from fastapi import FastAPI, HTTPException, Depends, File, UploadFile, Form, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse, RedirectResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -18,6 +18,12 @@ from datetime import datetime, timedelta
 import jwt
 from io import BytesIO
 from typing import Optional
+import smtplib
+from email.message import EmailMessage
+from urllib.parse import quote_plus
+from dotenv import load_dotenv
+
+load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent
 app = FastAPI()
@@ -75,6 +81,49 @@ def create_access_token(data: dict):
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
+RESET_TOKEN_EXPIRE_MINUTES = 60
+
+def create_reset_token(data: dict):
+    to_encode = data.copy()
+    expire = datetime.utcnow() + timedelta(minutes=RESET_TOKEN_EXPIRE_MINUTES)
+    to_encode.update({"exp": expire, "scope": "reset_password"})
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def verify_reset_token(token: str):
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        if payload.get("scope") != "reset_password":
+            raise HTTPException(status_code=400, detail="Token invalid pentru resetare.")
+        return payload
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=400, detail="Tokenul de resetare a expirat.")
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=400, detail="Token invalid sau corupt.")
+
+
+def send_password_reset_email(email: str, reset_url: str):
+    smtp_host = os.getenv("SMTP_HOST")
+    smtp_port = int(os.getenv("SMTP_PORT", "587"))
+    smtp_user = os.getenv("SMTP_USER")
+    smtp_password = os.getenv("SMTP_PASSWORD")
+    from_email = os.getenv("EMAIL_FROM", smtp_user)
+
+    if not smtp_host or not smtp_user or not smtp_password:
+        raise HTTPException(status_code=500, detail="SMTP nu este configurat. Setează SMTP_HOST, SMTP_USER și SMTP_PASSWORD.")
+
+    message = EmailMessage()
+    message["Subject"] = "Resetare parolă ProInfoBAC"
+    message["From"] = from_email
+    message["To"] = email
+    message.set_content(f"Accesează acest link pentru a-ți reseta parola:\n\n{reset_url}\n\nDacă nu ai cerut această resetare, ignoră acest email.")
+
+    with smtplib.SMTP(smtp_host, smtp_port) as server:
+        server.starttls()
+        server.login(smtp_user, smtp_password)
+        server.send_message(message)
+
+
 def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
     try:
         return jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
@@ -92,6 +141,13 @@ class UserRegister(BaseModel):
 class UserLogin(BaseModel):
     email: str
     password: str
+
+class PasswordResetRequest(BaseModel):
+    email: str
+
+class ResetPasswordData(BaseModel):
+    token: str
+    new_password: str
 
 class CodeSubmission(BaseModel):
     code: str
@@ -853,6 +909,45 @@ def register_user(user: UserRegister):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.post("/request-password-reset")
+def request_password_reset(data: PasswordResetRequest, request: Request):
+    db = get_supabase()
+    try:
+        response = db.table("users").select("id", "email").eq("email", data.email).execute()
+        if not response.data:
+            return {"status": "success", "message": "Dacă există contul, vei primi un email cu instrucțiuni."}
+        user = response.data[0]
+        token = create_reset_token({"sub": str(user["id"]), "email": user["email"]})
+        reset_url = str(request.url_for("serve_reset_password")) + f"?token={quote_plus(token)}"
+        try:
+            send_password_reset_email(user["email"], reset_url)
+            return {"status": "success", "message": "Dacă există contul, vei primi un email cu instrucțiuni."}
+        except HTTPException as email_error:
+            print(f"⚠️ Reset password failed: {email_error.detail}")
+            print(f"Link resetare: {reset_url}")
+            return {"status": "success", "message": "SMTP neconfigurat. Folosește link-ul din server log pentru resetare."}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/reset-password")
+def reset_password(data: ResetPasswordData):
+    payload = verify_reset_token(data.token)
+    db = get_supabase()
+    try:
+        response = db.table("users").select("id").eq("id", payload.get("sub")).execute()
+        if not response.data:
+            raise HTTPException(status_code=404, detail="Utilizatorul nu a fost găsit.")
+        updated = db.table("users").update({"password_hash": data.new_password}).eq("id", payload.get("sub")).execute()
+        if updated.data:
+            return {"status": "success", "message": "Parola a fost resetată cu succes."}
+        raise HTTPException(status_code=500, detail="Nu am putut actualiza parola.")
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 # ============================================================
 # GENERARE TEST
 # ============================================================
@@ -970,11 +1065,15 @@ def generate_meeting_link(request: MeetingRequest):
 # PAGINI HTML
 # ============================================================
 @app.get("/")
-def serve_root(): return FileResponse(BASE_DIR / "frontend" / "index.html")
+def serve_root(): return FileResponse(BASE_DIR / "frontend" / "dashboard.html")
 @app.get("/login")
 def serve_login(): return FileResponse(BASE_DIR / "frontend" / "index.html")
 @app.get("/signup")
 def serve_signup(): return FileResponse(BASE_DIR / "frontend" / "register.html")
+@app.get("/forgot-password")
+def serve_forgot_password(): return FileResponse(BASE_DIR / "frontend" / "forgot-password.html")
+@app.get("/reset-password")
+def serve_reset_password(): return FileResponse(BASE_DIR / "frontend" / "reset-password.html")
 @app.get("/dashboard")
 def serve_dashboard(): return FileResponse(BASE_DIR / "frontend" / "dashboard.html")
 @app.get("/editor")
