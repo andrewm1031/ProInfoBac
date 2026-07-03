@@ -836,7 +836,7 @@
         let medieNote = 0;
         
         try {
-            // ÎNCEARCĂ API-UL
+            // 1. ÎNCARCĂ EXERCIȚIILE DIN API
             if (token) {
                 try {
                     const response = await fetch('/api/exercitii', {
@@ -854,7 +854,6 @@
                         } else if (Array.isArray(data)) {
                             totalExercitii = data.length;
                         } else {
-                            // Caută un array în răspuns
                             for (const key in data) {
                                 if (Array.isArray(data[key]) && data[key].length > 0) {
                                     totalExercitii = data[key].length;
@@ -871,13 +870,60 @@
                 }
             }
             
-            // 2. Variantele din localStorage
+            // 2. ÎNCARCĂ RESURSELE DIN API
+            if (token) {
+                try {
+                    const response = await fetch('/api/resurse', {
+                        method: 'GET',
+                        headers: {
+                            'Authorization': `Bearer ${token}`,
+                            'Content-Type': 'application/json'
+                        }
+                    });
+                    
+                    if (response.ok) {
+                        const data = await response.json();
+                        const resurse = data.resurse || [];
+                        // Salvează în localStorage pentru utilizări ulterioare
+                        localStorage.setItem('bibliotecaResurse', JSON.stringify(resurse));
+                        
+                        const badgeResurse = document.getElementById('badge-resurse');
+                        if (badgeResurse) {
+                            badgeResurse.textContent = resurse.length;
+                        }
+                        console.log(`📊 Încărcate ${resurse.length} resurse din API`);
+                    } else {
+                        // Fallback la localStorage
+                        const resurse = JSON.parse(localStorage.getItem('bibliotecaResurse')) || [];
+                        const badgeResurse = document.getElementById('badge-resurse');
+                        if (badgeResurse) {
+                            badgeResurse.textContent = resurse.length;
+                        }
+                    }
+                } catch (apiError) {
+                    console.warn('⚠️ Eroare la încărcarea resurselor:', apiError);
+                    const resurse = JSON.parse(localStorage.getItem('bibliotecaResurse')) || [];
+                    const badgeResurse = document.getElementById('badge-resurse');
+                    if (badgeResurse) {
+                        badgeResurse.textContent = resurse.length;
+                    }
+                }
+            } else {
+                // Fallback la localStorage
+                const resurse = JSON.parse(localStorage.getItem('bibliotecaResurse')) || [];
+                const badgeResurse = document.getElementById('badge-resurse');
+                if (badgeResurse) {
+                    badgeResurse.textContent = resurse.length;
+                }
+            }
+            
+            // 3. Variantele din localStorage
             try {
                 const varianteBac = JSON.parse(localStorage.getItem('varianteBac')) || [];
                 totalVariante = varianteBac.length;
             } catch (e) { totalVariante = 0; }
             
-            // 3. Rezultatele din localStorage
+            // 4. Rezultatele din localStorage
             try {
                 const rezultateElevi = JSON.parse(localStorage.getItem('rezultateElevi')) || {};
                 let totalNote = 0;
@@ -900,15 +946,6 @@
                 totalRezolvari = 0;
                 medieNote = 0;
             }
-            
-            // 4. Resursele din localStorage
-            try {
-                const resurse = JSON.parse(localStorage.getItem('bibliotecaResurse')) || [];
-                const badgeResurse = document.getElementById('badge-resurse');
-                if (badgeResurse) {
-                    badgeResurse.textContent = resurse.length;
-                }
-            } catch (e) {}
             
             // 5. Actualizează UI-ul
             document.getElementById('stat-exercitii').textContent = totalExercitii || 0;
@@ -933,6 +970,12 @@
             
             const badgeExercitii = document.getElementById('badge-exercitii');
             if (badgeExercitii) badgeExercitii.textContent = '0';
+            
+            const badgeResurse = document.getElementById('badge-resurse');
+            if (badgeResurse) {
+                const resurse = JSON.parse(localStorage.getItem('bibliotecaResurse')) || [];
+                badgeResurse.textContent = resurse.length;
+            }
         }
     }
 
