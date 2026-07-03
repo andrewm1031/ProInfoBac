@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Creator Variante Bac - Profesor</title>
+    <title>Creator Variante Bac - ProInfoBAC</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         /* ===== RESET & VARIABILE - DESIGN MODERN ===== */
@@ -137,6 +137,11 @@
             border-color: var(--warning);
             background: rgba(243, 156, 18, 0.1);
             color: var(--warning);
+        }
+        .role-badge.guest {
+            border-color: var(--text-secondary);
+            background: var(--bg-input);
+            color: var(--text-secondary);
         }
         
         /* ===== BUTOANE ===== */
@@ -929,6 +934,19 @@
 
     <script>
         // ============================================================
+        // VARIABILE GLOBALE
+        // ============================================================
+        let idCounter = 0;
+        let variantePublicate = JSON.parse(localStorage.getItem('varianteBac')) || [];
+        let rezultateElevi = JSON.parse(localStorage.getItem('rezultateElevi')) || {};
+        let variantaCurentaElev = null;
+        let rolUtilizator = 'guest';
+        let numeUtilizator = 'Guest';
+        let idCounterS1 = 0;
+        let idCounterS2 = 0;
+        let idCounterS3 = 0;
+
+        // ============================================================
         // TOGGLE THEME
         // ============================================================
         function toggleTheme() {
@@ -1070,7 +1088,7 @@
                 }
                 
             } else if (rolUtilizator === 'guest') {
-                // GUEST (similar cu elev, dar etichetă Guest și restricții)
+                // GUEST
                 roleBadge.className = 'role-badge guest';
                 roleBadge.querySelector('i').className = 'fas fa-user';
                 roleText.textContent = 'Guest';
@@ -1101,10 +1119,6 @@
                     document.getElementById('tab-rezultate-content').classList.contains('active')) {
                     switchTab('elev');
                 }
-
-                // Restricții: Guest nu poate publica (butonul din profesor nu e vizibil, dar asigurăm), ascunde publicare
-                const publicaBtn = document.getElementById('publica-btn-text');
-                if (publicaBtn) publicaBtn.textContent = 'Rezolvă Varianta';
 
             } else {
                 // ELEV
@@ -1139,21 +1153,7 @@
                     switchTab('elev');
                 }
             }
-            }
         }
-
-        // ============================================================
-        // VARIABILE GLOBALE
-        // ============================================================
-        let idCounter = 0;
-        let variantePublicate = JSON.parse(localStorage.getItem('varianteBac')) || [];
-        let rezultateElevi = JSON.parse(localStorage.getItem('rezultateElevi')) || {};
-        let variantaCurentaElev = null;
-        let rolUtilizator = localStorage.getItem('rolUtilizator') || 'guest';
-        let numeUtilizator = localStorage.getItem('numeUtilizator') || 'Guest';
-        let idCounterS1 = 0;
-        let idCounterS2 = 0;
-        let idCounterS3 = 0;
 
         // ============================================================
         // FUNCȚIE PENTRU ÎNCĂRCARE IMAGINE
@@ -1196,7 +1196,7 @@
             const idx = container.children.length + 1;
             const counter = idCounterS1++;
             const div = document.createElement('div');
-            div.className = 'exercitiu-item fade-in';
+            div.className = 'exercitiu-item';
             div.id = 's1-' + counter;
             div.innerHTML = `
                 <div class="exercitiu-header">
@@ -1257,7 +1257,7 @@
             const idx = container.children.length + 1;
             const counter = idCounterS2++;
             const div = document.createElement('div');
-            div.className = 'exercitiu-item fade-in';
+            div.className = 'exercitiu-item';
             div.id = 's2-' + counter;
             const isFirst = (idx === 1);
             div.innerHTML = `
@@ -1318,7 +1318,7 @@
             const idx = container.children.length + 1;
             const counter = idCounterS3++;
             const div = document.createElement('div');
-            div.className = 'exercitiu-item fade-in';
+            div.className = 'exercitiu-item';
             div.id = 's3-' + counter;
             div.innerHTML = `
                 <div class="exercitiu-header">
@@ -1492,6 +1492,9 @@ int main() {
             showToast('✅ Varianta încărcată cu succes!');
         }
 
+        // ============================================================
+        // AFIȘEAZĂ VARIANTĂ PENTRU ELEV
+        // ============================================================
         function afiseazaVariantaElev(varianta) {
             const container = document.getElementById('elev-rezolvare-container');
             
@@ -1734,10 +1737,12 @@ int main() {
             incarcaVarianteLista();
             incarcaVariantePublice();
             
+            // Resetăm container-ele
             document.querySelectorAll('#s1-container .exercitiu-item').forEach(el => el.remove());
             document.querySelectorAll('#s2-container .exercitiu-item').forEach(el => el.remove());
             document.querySelectorAll('#s3-container .exercitiu-item').forEach(el => el.remove());
             
+            // Adăugăm exerciții implicite
             for (let i = 0; i < 5; i++) adaugaExercitiuS1();
             for (let i = 0; i < 3; i++) adaugaExercitiuS2();
             for (let i = 0; i < 3; i++) adaugaExercitiuS3();
