@@ -713,20 +713,10 @@
             accountBtn.style.display = 'inline-flex';
             logoutBtn.style.display = 'inline-flex';
             loginBtn.style.display = 'none';
-            accountBanner.style.display = 'block';
-
-            accountWelcome.textContent = `Bun venit, ${name || 'utilizator'}!`;
-            accountSummary.textContent = role === 'teacher'
-                ? 'Rol: Profesor. Progresul tău este salvat automat.'
-                : 'Rol: Elev. Progresul tău este salvat și sincronizat.';
         } else {
             accountBtn.style.display = 'none';
             logoutBtn.style.display = 'none';
             loginBtn.style.display = 'inline-flex';
-            accountBanner.style.display = 'block';
-
-            accountWelcome.textContent = 'Folosești aplicația ca Guest';
-            accountSummary.textContent = 'Progresul nu este salvat. Autentifică-te ca să-ți păstrezi rezultatele.';
         }
     }
 
@@ -784,8 +774,10 @@
         const token = localStorage.getItem('accessToken');
         
         if (!token) {
-            actualizeazaUI('guest', 'Guest');
+            const name = localStorage.getItem('numeUtilizator') || 'Elev';
+            actualizeazaUI('student', name);
             actualizeazaCardCreator('student');
+            setAuthUI(false);
             return;
         }
         
@@ -813,7 +805,7 @@
                 localStorage.removeItem('accessToken');
                 localStorage.removeItem('rolUtilizator');
                 localStorage.removeItem('numeUtilizator');
-                actualizeazaUI('guest', 'Guest');
+                actualizeazaUI('student', 'Elev');
                 actualizeazaCardCreator('student');
                 setAuthUI(false);
             } else {
@@ -848,10 +840,10 @@
             roleText.textContent = 'Profesor';
             welcomeName.textContent = name || 'Profesor';
         } else if (role === 'guest') {
-            badge.className = 'role-badge';
-            icon.className = 'fas fa-user';
-            roleText.textContent = 'Guest';
-            welcomeName.textContent = 'Guest';
+            badge.className = 'role-badge student';
+            icon.className = 'fas fa-user-graduate';
+            roleText.textContent = 'Elev';
+            welcomeName.textContent = name || 'Elev';
         } else {
             badge.className = 'role-badge student';
             icon.className = 'fas fa-user-graduate';
@@ -932,6 +924,11 @@
                 } catch (apiError) {
                     console.warn('⚠️ Eroare la API:', apiError);
                 }
+            }
+            
+            if (!totalExercitii) {
+                const exercitiiLocal = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
+                totalExercitii = exercitiiLocal.length;
             }
             
             // 2. ÎNCARCĂ RESURSELE DIN API
