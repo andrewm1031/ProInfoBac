@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Editor C/C++ - Bac Info</title>
+    <title>Editor C/C++ - ProInfoBAC</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         /* ============================================================
-           STILURI MODERNE - BAC INFO (design-ul furnizat)
+           STILURI MODERNE - BAC INFO
            ============================================================ */
 
         :root {
@@ -365,7 +365,7 @@
             border-radius: var(--radius);
             padding: 1rem;
             min-height: 120px;
-            max-height: 250px;
+            max-height: 300px;
             overflow-y: auto;
             border: 2px solid var(--border-color);
             font-family: 'JetBrains Mono', 'Fira Code', monospace;
@@ -391,10 +391,13 @@
             word-wrap: break-word;
             min-height: 40px;
             color: var(--text-code);
+            font-size: 0.85rem;
+            line-height: 1.5;
         }
         .console-output.success { color: #4ade80; }
         .console-output.error { color: #f87171; }
         .console-output.info { color: #60a5fa; }
+        .console-output.warning { color: #fbbf24; }
 
         /* ===== HELP PANEL ===== */
         .help-panel {
@@ -469,8 +472,8 @@
             </div>
             <div class="header-actions">
                 <span class="stats-badge"><i class="fas fa-code"></i> Editor activ</span>
-                <span class="role-badge teacher" id="role-badge">
-                    <i class="fas fa-user-graduate"></i> Profesor
+                <span class="role-badge" id="role-badge">
+                    <i class="fas fa-user-graduate"></i> <span id="role-text">Elev</span>
                 </span>
                 <button class="btn btn-theme" onclick="toggleTheme()" id="theme-btn">
                     <i class="fas fa-moon" id="theme-icon"></i>
@@ -495,6 +498,7 @@
                     <li>Scrie codul în caseta mare.</li>
                     <li>Introdu datele de test în câmpul <strong>Intrare (stdin)</strong>.</li>
                     <li>Apasă <strong>Rulează cod</strong> pentru rezultat instant.</li>
+                    <li>Compilarea durează maxim <strong>5-8 secunde</strong> pentru majoritatea programelor.</li>
                 </ul>
             </div>
 
@@ -502,7 +506,7 @@
             <div class="form-group">
                 <label for="code-editor"><i class="fas fa-file-code"></i> Cod sursă C/C++</label>
                 <div class="code-editor-wrapper">
-                    <textarea id="code-editor" class="code-editor" spellcheck="false">#include &lt;bits/stdc++.h&gt;
+                    <textarea id="code-editor" class="code-editor" spellcheck="false">#include &lt;iostream&gt;
 using namespace std;
 
 int main() {
@@ -568,86 +572,143 @@ int main() {
             document.documentElement.setAttribute('data-theme', saved);
             document.getElementById('theme-icon').className = saved === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
             document.getElementById('theme-text').textContent = saved === 'dark' ? 'Light' : 'Dark';
-        });
-
-        // ============================================================
-        // RULEAZĂ COD - CU LOADING STATE
-        // ============================================================
-        async function ruleazaCod() {
-    const outputElement = document.getElementById('output');
-    const runBtn = document.getElementById('run-btn');
-    const runIcon = document.getElementById('run-icon');
-    const runText = document.getElementById('run-text');
-
-    const codElev = document.getElementById('code-editor').value;
-    if (!codElev.trim()) {
-        outputElement.textContent = "⚠️ Te rugăm să scrii cod înainte de a rula.";
-        outputElement.className = 'console-output error';
-        return;
-    }
-
-    runBtn.disabled = true;
-    runIcon.className = 'fas fa-spinner fa-spin';
-    runText.textContent = 'Compilează...';
-    outputElement.textContent = "⏳ Compilare în curs (poate dura până la 15 secunde)...\n";
-    outputElement.className = 'console-output info';
-
-    const stdinValue = document.getElementById('stdin-input').value;
-
-    try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 15000); // 15 secunde
-
-        const response = await fetch(`${window.location.origin}/compile`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            signal: controller.signal,
-            body: JSON.stringify({ 
-                code: codElev, 
-                language: "cpp",
-                stdin: stdinValue
-            })
-        });
-
-        clearTimeout(timeoutId);
-        const data = await response.json();
-
-        if (data.output) {
-            outputElement.textContent = data.output;
-            outputElement.className = 'console-output success';
-        } else if (data.error) {
-            // Mesaj mai prietenos pentru erori
-            let errorMsg = data.error;
-            if (data.fallback) {
-                errorMsg = "⚠️ " + errorMsg;
+            
+            // Încarcă rolul utilizatorului
+            const role = localStorage.getItem('rolUtilizator') || 'student';
+            const badge = document.getElementById('role-badge');
+            const roleText = document.getElementById('role-text');
+            if (role === 'teacher') {
+                badge.className = 'role-badge teacher';
+                badge.querySelector('i').className = 'fas fa-chalkboard-teacher';
+                roleText.textContent = 'Profesor';
+            } else {
+                badge.className = 'role-badge student';
+                badge.querySelector('i').className = 'fas fa-user-graduate';
+                roleText.textContent = 'Elev';
             }
-            outputElement.textContent = errorMsg;
-            outputElement.className = 'console-output error';
-        } else {
-            outputElement.textContent = JSON.stringify(data, null, 2);
-            outputElement.className = 'console-output error';
-        }
+        });
 
-    } catch (error) {
-        if (error.name === 'AbortError') {
-            outputElement.textContent = "⏰ Compilarea a durat prea mult (peste 15 secunde).\n\n💡 Sfaturi:\n• Verifică dacă ai bucle infinite\n• Încearcă un cod mai simplu\n• Rulează local pentru testare";
-            outputElement.className = 'console-output error';
-        } else {
-            outputElement.textContent = "❌ Eroare de conexiune: " + error.message;
-            outputElement.className = 'console-output error';
-        }
-    }
+        // ============================================================
+        // RULEAZĂ COD - OPTIMIZAT PENTRU PERFORMANȚĂ
+        // ============================================================
+        let retryCount = 0;
+        const MAX_RETRIES = 1;
 
-    runBtn.disabled = false;
-    runIcon.className = 'fas fa-play';
-    runText.textContent = 'Rulează cod';
-}
+        async function ruleazaCod() {
+            const outputElement = document.getElementById('output');
+            const runBtn = document.getElementById('run-btn');
+            const runIcon = document.getElementById('run-icon');
+            const runText = document.getElementById('run-text');
+
+            const codElev = document.getElementById('code-editor').value;
+            if (!codElev.trim()) {
+                outputElement.textContent = "⚠️ Te rugăm să scrii cod înainte de a rula.";
+                outputElement.className = 'console-output error';
+                return;
+            }
+
+            // Verifică codul pentru bucle infinite potențiale
+            const codLower = codElev.toLowerCase();
+            if (codLower.includes('while') || codLower.includes('for') || codLower.includes('do')) {
+                // Verifică dacă există o condiție care poate fi infinită
+                if (!codLower.includes('break') && !codLower.includes('return') && !codLower.includes('cin')) {
+                    outputElement.textContent = "⚠️ Atenție! Codul tău conține structuri repetitive.\n\n" +
+                              "💡 Verifică:\n" +
+                              "• Condiția de oprire a buclei\n" +
+                              "• Incrementarea/decrementarea variabilelor\n" +
+                              "• Dacă există un caz de bază în recursivitate";
+                    outputElement.className = 'console-output warning';
+                    return;
+                }
+            }
+
+            runBtn.disabled = true;
+            runIcon.className = 'fas fa-spinner fa-spin';
+            runText.textContent = 'Compilează...';
+            outputElement.textContent = "⏳ Compilare în curs...\n";
+            outputElement.className = 'console-output info';
+
+            const stdinValue = document.getElementById('stdin-input').value;
+
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 secunde maxim
+
+                const response = await fetch(`${window.location.origin}/compile`, {
+                    method: "POST",
+                    headers: { 
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${localStorage.getItem('accessToken') || ''}`
+                    },
+                    signal: controller.signal,
+                    body: JSON.stringify({ 
+                        code: codElev, 
+                        language: "cpp",
+                        stdin: stdinValue
+                    })
+                });
+
+                clearTimeout(timeoutId);
+                const data = await response.json();
+
+                if (data.output) {
+                    outputElement.textContent = data.output;
+                    outputElement.className = 'console-output success';
+                    retryCount = 0;
+                } else if (data.error) {
+                    let errorMsg = data.error;
+                    // Scurtează mesajele de eroare pentru a fi mai ușor de citit
+                    if (errorMsg.includes('error:')) {
+                        const lines = errorMsg.split('\n');
+                        const errorLines = lines.filter(line => line.includes('error:') || line.includes('warning:'));
+                        if (errorLines.length > 0) {
+                            errorMsg = errorLines.slice(0, 3).join('\n');
+                            if (lines.length > 3) {
+                                errorMsg += '\n... (vezi toată eroarea mai jos)';
+                            }
+                        }
+                    }
+                    if (errorMsg.includes('timeout') || errorMsg.includes('Time limit exceeded')) {
+                        errorMsg = "⏰ Timpul de execuție a depășit limita (10 secunde).\n\n" +
+                                  "💡 Sfaturi:\n" +
+                                  "• Verifică dacă ai bucle infinite\n" +
+                                  "• Optimizează algoritmul\n" +
+                                  "• Apasă din nou 'Rulează cod' pentru a reîncerca";
+                        outputElement.className = 'console-output warning';
+                    } else {
+                        outputElement.className = 'console-output error';
+                    }
+                    outputElement.textContent = errorMsg;
+                } else {
+                    outputElement.textContent = "⚠️ Răspuns neașteptat de la server.";
+                    outputElement.className = 'console-output warning';
+                }
+
+            } catch (error) {
+                if (error.name === 'AbortError') {
+                    outputElement.textContent = "⏰ Compilarea a durat prea mult (peste 10 secunde).\n\n" +
+                              "💡 Sfaturi:\n" +
+                              "• Verifică dacă ai bucle infinite\n" +
+                              "• Încearcă un cod mai simplu\n" +
+                              "• Apasă din nou 'Rulează cod' pentru a reîncerca";
+                    outputElement.className = 'console-output warning';
+                    retryCount = 0;
+                } else {
+                    outputElement.textContent = "❌ Eroare de conexiune: " + error.message;
+                    outputElement.className = 'console-output error';
+                }
+            }
+
+            runBtn.disabled = false;
+            runIcon.className = 'fas fa-play';
+            runText.textContent = 'Rulează cod';
+        }
 
         // ============================================================
         // RESET COD
         // ============================================================
         function resetCode() {
-            const defaultCode = `#include <bits/stdc++.h>
+            const defaultCode = `#include <iostream>
 using namespace std;
 
 int main() {
@@ -660,6 +721,7 @@ int main() {
             document.getElementById('stdin-input').value = '3 5';
             document.getElementById('output').textContent = '✅ Codul a fost resetat la exemplul implicit.';
             document.getElementById('output').className = 'console-output success';
+            retryCount = 0;
         }
 
         // ============================================================
@@ -668,13 +730,13 @@ int main() {
         function clearOutput() {
             document.getElementById('output').textContent = '🧹 Output-ul a fost curățat.';
             document.getElementById('output').className = 'console-output info';
+            retryCount = 0;
         }
 
         // ============================================================
         // SCURTĂTURI TASTATURĂ
         // ============================================================
         document.addEventListener('keydown', (e) => {
-            // Ctrl+Enter sau Ctrl+Shift+Enter rulează codul
             if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                 e.preventDefault();
                 ruleazaCod();
@@ -693,6 +755,34 @@ int main() {
                 e.target.selectionStart = e.target.selectionEnd = start + 4;
             }
         });
+
+        // ============================================================
+        // VALIDARE COD ÎNAINTE DE COMPILARE
+        // ============================================================
+        function verificaCod(cod) {
+            const warnings = [];
+            
+            // Verifică pentru bucle infinite potențiale
+            if (cod.includes('while(true)') || cod.includes('while(1)') || cod.includes('while(1==1)')) {
+                warnings.push('⚠️ Buclă while cu condiție infinită detectată!');
+            }
+            
+            if (cod.includes('for(;;)')) {
+                warnings.push('⚠️ Buclă for infinită detectată!');
+            }
+            
+            // Verifică pentru funcția main
+            if (!cod.includes('main')) {
+                warnings.push('⚠️ Nu s-a găsit funcția main()!');
+            }
+            
+            // Verifică pentru include-uri
+            if (!cod.includes('#include')) {
+                warnings.push('⚠️ Nu s-au găsit include-uri!');
+            }
+            
+            return warnings;
+        }
     </script>
 
 </body>
