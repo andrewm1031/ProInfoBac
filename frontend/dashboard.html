@@ -626,8 +626,6 @@
                 </button>
             </article>
 
-           
-
             <!-- Card 5: Creator Variante / Rezolvă variante -->
             <article class="dashboard-card card-creator" id="card-creator">
                 <div class="card-top">
@@ -649,7 +647,7 @@
     </div>
 
     <!-- ===== SCRIPT ===== -->
-   <script>
+    <script>
     // ============================================================
     // TOGGLE THEME
     // ============================================================
@@ -817,17 +815,84 @@
     }
 
     // ============================================================
-    // ÎNCARCĂ STATISTICI DIN localStorage
+    // ÎNCARCĂ STATISTICI DIN localStorage CU VALORI IMPLICITE
     // ============================================================
     async function incarcaStatistici() {
         try {
-            const exercitiiComunitate = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
-            const varianteBac = JSON.parse(localStorage.getItem('varianteBac')) || [];
-            const rezultateElevi = JSON.parse(localStorage.getItem('rezultateElevi')) || {};
+            // Încercăm să citim din localStorage
+            let exercitiiComunitate = [];
+            let varianteBac = [];
+            let rezultateElevi = {};
+            let resurse = [];
             
-            // RESURSE - din localStorage
-            const resurse = JSON.parse(localStorage.getItem('bibliotecaResurse')) || [];
-            const totalResurse = resurse.length;
+            try {
+                exercitiiComunitate = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
+            } catch (e) { exercitiiComunitate = []; }
+            
+            try {
+                varianteBac = JSON.parse(localStorage.getItem('varianteBac')) || [];
+            } catch (e) { varianteBac = []; }
+            
+            try {
+                rezultateElevi = JSON.parse(localStorage.getItem('rezultateElevi')) || {};
+            } catch (e) { rezultateElevi = {}; }
+            
+            try {
+                resurse = JSON.parse(localStorage.getItem('bibliotecaResurse')) || [];
+            } catch (e) { resurse = []; }
+            
+            // Dacă nu există date, adăugăm date implicite pentru demonstrație
+            if (exercitiiComunitate.length === 0 && varianteBac.length === 0) {
+                // Adăugăm exerciții implicite
+                const exercitiiImplicite = [
+                    {
+                        id: 'ex_1',
+                        text: 'Scrieți un program C/C++ care citește un număr natural n și afișează suma cifrelor sale.',
+                        subiect: 's3',
+                        tip: 'cod',
+                        autor: 'Sistem',
+                        capitol: 'algoritmi'
+                    },
+                    {
+                        id: 'ex_2',
+                        text: 'Se consideră un tablou bidimensional cu 5 linii și 5 coloane. Scrieți secvența de cod care completează tabloul.',
+                        subiect: 's2',
+                        tip: 'scris',
+                        autor: 'Sistem',
+                        capitol: 'tablouri'
+                    },
+                    {
+                        id: 'ex_3',
+                        text: 'Care dintre următoarele expresii are valoarea 1 dacă n este număr prim?',
+                        subiect: 's1',
+                        tip: 'grila',
+                        autor: 'Sistem',
+                        capitol: 'algoritmi',
+                        optiuni: ['A) n%2==0', 'B) n%3==0', 'C) n==2', 'D) n>1'],
+                        raspuns_corect: 2
+                    }
+                ];
+                
+                // Adăugăm variante implicite
+                const varianteImplicite = [
+                    {
+                        id: 'var_1',
+                        titlu: 'Varianta 1 - Bacalaureat 2024',
+                        autor: 'Sistem',
+                        data: '2024-01-15',
+                        exercitii: exercitiiImplicite.slice(0, 2)
+                    }
+                ];
+                
+                localStorage.setItem('exercitiiComunitate', JSON.stringify(exercitiiImplicite));
+                localStorage.setItem('varianteBac', JSON.stringify(varianteImplicite));
+                
+                // Reîncărcăm datele
+                exercitiiComunitate = exercitiiImplicite;
+                varianteBac = varianteImplicite;
+                
+                console.log('✅ Date implicite adăugate în localStorage');
+            }
             
             // Actualizează statisticile
             const totalExercitii = exercitiiComunitate.length;
@@ -835,17 +900,12 @@
             
             const badgeExercitii = document.getElementById('badge-exercitii');
             if (badgeExercitii) {
-                badgeExercitii.textContent = totalExercitii + '+';
+                badgeExercitii.textContent = totalExercitii;
             }
             
             const badgeResurse = document.getElementById('badge-resurse');
             if (badgeResurse) {
-                badgeResurse.textContent = totalResurse;
-            }
-            
-            const badgeVariante = document.getElementById('badge-variante');
-            if (badgeVariante) {
-                badgeVariante.textContent = varianteBac.length;
+                badgeResurse.textContent = resurse.length;
             }
             
             document.getElementById('stat-variante').textContent = varianteBac.length;
@@ -874,6 +934,17 @@
             
         } catch (e) {
             console.warn('Nu s-au putut încărca statisticile:', e);
+            // Setăm valori implicite în caz de eroare
+            document.getElementById('stat-exercitii').textContent = '0';
+            document.getElementById('stat-variante').textContent = '0';
+            document.getElementById('stat-rezolvate').textContent = '0';
+            document.getElementById('stat-medie').textContent = '0.00';
+            
+            const badgeExercitii = document.getElementById('badge-exercitii');
+            if (badgeExercitii) badgeExercitii.textContent = '0';
+            
+            const badgeResurse = document.getElementById('badge-resurse');
+            if (badgeResurse) badgeResurse.textContent = '0';
         }
     }
 
@@ -894,9 +965,10 @@
         await verificaRol();
         await incarcaStatistici();
         
+        // Reîncărcăm statisticile la fiecare 30 de secunde
         setInterval(incarcaStatistici, 30000);
     });
-</script>
+    </script>
 
 </body>
 </html>
