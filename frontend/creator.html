@@ -1069,38 +1069,76 @@
                     switchTab('profesor');
                 }
                 
-            } else {
-                // ELEV
-                roleBadge.className = 'role-badge student';
-                roleBadge.querySelector('i').className = 'fas fa-user-graduate';
-                roleText.textContent = 'Elev';
-                
+            } else if (rolUtilizator === 'guest') {
+                // GUEST (similar cu elev, dar etichetă Guest și restricții)
+                roleBadge.className = 'role-badge guest';
+                roleBadge.querySelector('i').className = 'fas fa-user';
+                roleText.textContent = 'Guest';
+
                 pageTitle.innerHTML = '<i class="fas fa-pencil-alt" style="color:var(--warning);"></i> Rezolvă Variantă Bac';
-                pageDescription.textContent = 'Elevii pot rezolva variantele create de profesori și își pot vedea rezultatele.';
+                pageDescription.textContent = 'Guest poate vizualiza și rezolva variante publice. Conectează-te pentru a salva progresul.';
                 pageBreadcrumb.textContent = 'Dashboard / Rezolvă variante';
                 headerSubtitle.textContent = '· Rezolvă Variante';
-                headerIcon.className = 'fas fa-user-graduate';
+                headerIcon.className = 'fas fa-user';
                 publicaBtnText.textContent = 'Rezolvă Varianta';
-                
+
                 // Ascundem tab-urile de profesor
                 document.getElementById('tab-profesor').classList.add('hidden-tab');
                 document.getElementById('tab-variante').classList.add('hidden-tab');
                 document.getElementById('tab-rezultate').classList.add('hidden-tab');
-                
+
                 // Arătăm tab-urile de elev
                 document.getElementById('tab-elev').classList.remove('hidden-tab');
                 document.getElementById('tab-rezultate-elev').classList.remove('hidden-tab');
-                
+
                 // Actualizăm textele tab-urilor de elev
-                document.getElementById('tab-elev-text').textContent = 'Elev - Rezolvă';
+                document.getElementById('tab-elev-text').textContent = 'Guest - Rezolvă';
                 document.getElementById('tab-rezultate-elev-text').textContent = 'Rezultatele mele';
-                
+
                 // Dacă suntem pe un tab de profesor, trecem la elev
                 if (document.getElementById('tab-profesor-content').classList.contains('active') ||
                     document.getElementById('tab-variante-content').classList.contains('active') ||
                     document.getElementById('tab-rezultate-content').classList.contains('active')) {
                     switchTab('elev');
                 }
+
+                // Restricții: Guest nu poate publica (butonul din profesor nu e vizibil, dar asigurăm), ascunde publicare
+                const publicaBtn = document.getElementById('publica-btn-text');
+                if (publicaBtn) publicaBtn.textContent = 'Rezolvă Varianta';
+
+            } else {
+                // ELEV
+                roleBadge.className = 'role-badge student';
+                roleBadge.querySelector('i').className = 'fas fa-user-graduate';
+                roleText.textContent = 'Elev';
+
+                pageTitle.innerHTML = '<i class="fas fa-pencil-alt" style="color:var(--warning);"></i> Rezolvă Variantă Bac';
+                pageDescription.textContent = 'Elevii pot rezolva variantele create de profesori și își pot vedea rezultatele.';
+                pageBreadcrumb.textContent = 'Dashboard / Rezolvă variante';
+                headerSubtitle.textContent = '· Rezolvă Variante';
+                headerIcon.className = 'fas fa-user-graduate';
+                publicaBtnText.textContent = 'Rezolvă Varianta';
+
+                // Ascundem tab-urile de profesor
+                document.getElementById('tab-profesor').classList.add('hidden-tab');
+                document.getElementById('tab-variante').classList.add('hidden-tab');
+                document.getElementById('tab-rezultate').classList.add('hidden-tab');
+
+                // Arătăm tab-urile de elev
+                document.getElementById('tab-elev').classList.remove('hidden-tab');
+                document.getElementById('tab-rezultate-elev').classList.remove('hidden-tab');
+
+                // Actualizăm textele tab-urilor de elev
+                document.getElementById('tab-elev-text').textContent = 'Elev - Rezolvă';
+                document.getElementById('tab-rezultate-elev-text').textContent = 'Rezultatele mele';
+
+                // Dacă suntem pe un tab de profesor, trecem la elev
+                if (document.getElementById('tab-profesor-content').classList.contains('active') ||
+                    document.getElementById('tab-variante-content').classList.contains('active') ||
+                    document.getElementById('tab-rezultate-content').classList.contains('active')) {
+                    switchTab('elev');
+                }
+            }
             }
         }
 
@@ -1111,8 +1149,8 @@
         let variantePublicate = JSON.parse(localStorage.getItem('varianteBac')) || [];
         let rezultateElevi = JSON.parse(localStorage.getItem('rezultateElevi')) || {};
         let variantaCurentaElev = null;
-        let rolUtilizator = 'student';
-        let numeUtilizator = 'Elev';
+        let rolUtilizator = localStorage.getItem('rolUtilizator') || 'guest';
+        let numeUtilizator = localStorage.getItem('numeUtilizator') || 'Guest';
         let idCounterS1 = 0;
         let idCounterS2 = 0;
         let idCounterS3 = 0;
