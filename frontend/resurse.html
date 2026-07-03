@@ -952,7 +952,8 @@
             const token = localStorage.getItem('accessToken');
             
             if (!token) {
-                rolUtilizator = localStorage.getItem('rolUtilizator') || 'student';
+                rolUtilizator = localStorage.getItem('rolUtilizator') || 'guest';
+                if (!localStorage.getItem('numeUtilizator')) localStorage.setItem('numeUtilizator','Guest');
                 return true;
             }
             
@@ -979,9 +980,9 @@
                     rolUtilizator = localStorage.getItem('rolUtilizator') || 'student';
                     return true;
                 }
-            } catch (error) {
+                    } catch (error) {
                 console.error('Eroare autentificare:', error);
-                rolUtilizator = localStorage.getItem('rolUtilizator') || 'student';
+                rolUtilizator = localStorage.getItem('rolUtilizator') || 'guest';
                 return true;
             }
         }

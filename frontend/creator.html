@@ -1005,16 +1005,16 @@
                 if (response.ok) {
                     const data = await response.json();
                     rolUtilizator = data.role || 'student';
-                    numeUtilizator = data.name || data.email || 'Elev';
+                    numeUtilizator = data.name || data.email || 'Guest';
                 } else {
                     const savedRole = localStorage.getItem('rolUtilizator');
-                    rolUtilizator = savedRole || 'student';
-                    numeUtilizator = localStorage.getItem('numeUtilizator') || 'Elev';
+                    rolUtilizator = savedRole || 'guest';
+                    numeUtilizator = localStorage.getItem('numeUtilizator') || 'Guest';
                 }
             } catch (error) {
                 const savedRole = localStorage.getItem('rolUtilizator');
-                rolUtilizator = savedRole || 'student';
-                numeUtilizator = localStorage.getItem('numeUtilizator') || 'Elev';
+                rolUtilizator = savedRole || 'guest';
+                numeUtilizator = localStorage.getItem('numeUtilizator') || 'Guest';
             }
             
             // Actualizăm UI-ul în funcție de rol

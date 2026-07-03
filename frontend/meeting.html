@@ -508,10 +508,10 @@
 
         async function verificaRol() {
             const token = localStorage.getItem('accessToken');
-            const name = localStorage.getItem('numeUtilizator') || 'Elev';
+            const name = localStorage.getItem('numeUtilizator') || 'Guest';
 
             if (!token) {
-                actualizeazaUI('student', name);
+                actualizeazaUI('guest', name);
                 setAuthUI(false);
                 return;
             }

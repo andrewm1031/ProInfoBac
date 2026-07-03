@@ -774,9 +774,9 @@
         const token = localStorage.getItem('accessToken');
         
         if (!token) {
-            const name = localStorage.getItem('numeUtilizator') || 'Elev';
-            actualizeazaUI('student', name);
-            actualizeazaCardCreator('student');
+            const name = localStorage.getItem('numeUtilizator') || 'Guest';
+            actualizeazaUI('guest', name);
+            actualizeazaCardCreator('guest');
             setAuthUI(false);
             return;
         }
