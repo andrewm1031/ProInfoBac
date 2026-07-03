@@ -446,41 +446,6 @@
             font-weight: 500;
         }
         
-        /* ===== SYNC STATUS ===== */
-        .sync-status {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            font-size: 0.8rem;
-            color: var(--text-secondary);
-            margin-top: 0.5rem;
-            padding: 0.5rem;
-            background: var(--bg-input);
-            border-radius: 8px;
-            border: 1px solid var(--border-color);
-            flex-wrap: wrap;
-        }
-        .sync-status .dot {
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            flex-shrink: 0;
-        }
-        .sync-status .dot.online {
-            background: var(--success);
-        }
-        .sync-status .dot.offline {
-            background: var(--warning);
-        }
-        .sync-status .dot.error {
-            background: var(--danger);
-        }
-        .sync-status .sync-actions {
-            display: flex;
-            gap: 0.3rem;
-            margin-left: auto;
-        }
-        
         /* ===== TOAST ===== */
         .toast {
             position: fixed;
@@ -526,12 +491,6 @@
             
             .stats-row {
                 grid-template-columns: 1fr 1fr;
-            }
-            
-            .sync-status .sync-actions {
-                margin-left: 0;
-                width: 100%;
-                justify-content: flex-start;
             }
         }
         
@@ -597,17 +556,6 @@
                 <div class="stat-item">
                     <div class="number" id="stat-medie">0.00</div>
                     <div class="label">Media notelor</div>
-                </div>
-            </div>
-            
-            <!-- Sync Status -->
-            <div class="sync-status" id="sync-status">
-                <span class="dot" id="sync-dot"></span>
-                <span id="sync-text">Se încarcă datele...</span>
-                <div class="sync-actions">
-                    <button class="btn btn-primary btn-sm" onclick="sincronizeazaExerciții()">
-                        <i class="fas fa-sync"></i> Sincronizează
-                    </button>
                 </div>
             </div>
             
@@ -877,93 +825,15 @@
     }
 
     // ============================================================
-    // SINCRONIZEAZĂ EXERCIȚIILE DIN localStorage ÎN BAZA DE DATE
-    // ============================================================
-    async function sincronizeazaExerciții() {
-        const token = localStorage.getItem('accessToken');
-        if (!token) {
-            showToast('⚠️ Nu ești autentificat!', 'error');
-            return;
-        }
-        
-        // Citim exercițiile din localStorage
-        let exercitiiLocale = [];
-        try {
-            exercitiiLocale = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
-        } catch (e) {
-            exercitiiLocale = [];
-        }
-        
-        if (exercitiiLocale.length === 0) {
-            showToast('⚠️ Nu există exerciții în localStorage de sincronizat!', 'error');
-            return;
-        }
-        
-        const syncBtn = document.querySelector('.sync-status .btn');
-        const originalText = syncBtn.innerHTML;
-        syncBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Se sincronizează...';
-        syncBtn.disabled = true;
-        
-        try {
-            let salvate = 0;
-            let existente = 0;
-            
-            // Trimitem fiecare exercițiu la server
-            for (const exercitiu of exercitiiLocale) {
-                try {
-                    const response = await fetch('/api/exercitii', {
-                        method: 'POST',
-                        headers: {
-                            'Authorization': `Bearer ${token}`,
-                            'Content-Type': 'application/json'
-                        },
-                        body: JSON.stringify(exercitiu)
-                    });
-                    
-                    if (response.ok) {
-                        salvate++;
-                    } else if (response.status === 409) {
-                        // Exercițiu deja existent
-                        existente++;
-                    } else {
-                        console.warn(`⚠️ Exercițiul nu a putut fi salvat:`, exercitiu.text.substring(0, 50));
-                    }
-                } catch (err) {
-                    console.warn('⚠️ Eroare la salvarea exercițiului:', err);
-                }
-            }
-            
-            showToast(`✅ Sincronizare completă: ${salvate} exerciții salvate, ${existente} deja existente`);
-            
-            // Reîncărcăm statisticile
-            await incarcaStatistici();
-            
-        } catch (error) {
-            console.error('❌ Eroare la sincronizare:', error);
-            showToast('❌ Eroare la sincronizarea exercițiilor!', 'error');
-        } finally {
-            syncBtn.innerHTML = originalText;
-            syncBtn.disabled = false;
-        }
-    }
-
-    // ============================================================
     // ÎNCARCĂ STATISTICI DIN API
     // ============================================================
     async function incarcaStatistici() {
         const token = localStorage.getItem('accessToken');
-        const syncDot = document.getElementById('sync-dot');
-        const syncText = document.getElementById('sync-text');
-        
-        // Setează statusul de încărcare
-        syncDot.className = 'dot offline';
-        syncText.textContent = 'Se încarcă datele...';
         
         let totalExercitii = 0;
         let totalVariante = 0;
         let totalRezolvari = 0;
         let medieNote = 0;
-        let dataSource = 'local';
         
         try {
             // ÎNCEARCĂ API-UL
@@ -981,48 +851,24 @@
                         const data = await response.json();
                         if (data && data.exercitii && Array.isArray(data.exercitii)) {
                             totalExercitii = data.exercitii.length;
-                            localStorage.setItem('exercitiiComunitate', JSON.stringify(data.exercitii));
-                            dataSource = 'api';
                         } else if (Array.isArray(data)) {
                             totalExercitii = data.length;
-                            localStorage.setItem('exercitiiComunitate', JSON.stringify(data));
-                            dataSource = 'api';
                         } else {
                             // Caută un array în răspuns
-                            let found = false;
                             for (const key in data) {
                                 if (Array.isArray(data[key]) && data[key].length > 0) {
                                     totalExercitii = data[key].length;
-                                    localStorage.setItem('exercitiiComunitate', JSON.stringify(data[key]));
-                                    found = true;
-                                    dataSource = 'api';
                                     break;
                                 }
-                            }
-                            if (!found) {
-                                const localEx = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
-                                totalExercitii = localEx.length;
-                                dataSource = 'local (backup)';
                             }
                         }
                         console.log(`📊 Încărcate ${totalExercitii} exerciții din API`);
                     } else {
-                        // API a returnat eroare
-                        const localEx = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
-                        totalExercitii = localEx.length;
-                        dataSource = `local (${response.status})`;
+                        console.warn('⚠️ API a returnat status:', response.status);
                     }
                 } catch (apiError) {
                     console.warn('⚠️ Eroare la API:', apiError);
-                    const localEx = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
-                    totalExercitii = localEx.length;
-                    dataSource = 'local (backup)';
                 }
-            } else {
-                // Fără token
-                const localEx = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
-                totalExercitii = localEx.length;
-                dataSource = 'local';
             }
             
             // 2. Variantele din localStorage
@@ -1075,19 +921,7 @@
                 badgeExercitii.textContent = totalExercitii || 0;
             }
             
-            // Actualizează statusul sincronizării
-            if (dataSource === 'api') {
-                syncDot.className = 'dot online';
-                syncText.textContent = `✅ Sincronizat cu serverul (${totalExercitii} exerciții)`;
-            } else if (dataSource.includes('local') && totalExercitii > 0) {
-                syncDot.className = 'dot offline';
-                syncText.textContent = `⚠️ Date locale (${totalExercitii} exerciții) - Apasă "Sincronizează" pentru a le salva pe server`;
-            } else {
-                syncDot.className = 'dot offline';
-                syncText.textContent = `⚠️ Date locale (${totalExercitii} exerciții) - Conectează-te la server pentru sincronizare`;
-            }
-            
-            console.log(`📊 Statistici: ${totalExercitii} exerciții, ${totalVariante} variante, ${totalRezolvari} rezolvări, medie ${medieNote.toFixed(2)} (sursa: ${dataSource})`);
+            console.log(`📊 Statistici: ${totalExercitii} exerciții, ${totalVariante} variante, ${totalRezolvari} rezolvări, medie ${medieNote.toFixed(2)}`);
             
         } catch (error) {
             console.error('❌ Eroare la încărcarea statisticilor:', error);
@@ -1099,9 +933,6 @@
             
             const badgeExercitii = document.getElementById('badge-exercitii');
             if (badgeExercitii) badgeExercitii.textContent = '0';
-            
-            syncDot.className = 'dot error';
-            syncText.textContent = '❌ Eroare la încărcarea datelor';
         }
     }
 
