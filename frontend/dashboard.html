@@ -1060,8 +1060,20 @@
         await verificaRol();
         await incarcaStatistici();
         
-        // Reîncărcăm la fiecare 30 de secunde
-        setInterval(incarcaStatistici, 30000);
+        // Reîncărcăm la fiecare 10 secunde pentru statistici mai "real-time"
+        setInterval(incarcaStatistici, 10000);
+
+        // Ascultăm schimbările din localStorage (alte tab-uri) și actualizăm imediat
+        window.addEventListener('storage', (e) => {
+            if (e.key && ['exercitiiComunitate','bibliotecaResurse','varianteBac','rezultateElevi'].includes(e.key)) {
+                incarcaStatistici();
+            }
+        });
+
+        // Reîmprospătăm statistici când tab-ul devine vizibil (de ex. după minimizare)
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) incarcaStatistici();
+        });
     });
     </script>
 
