@@ -1,6 +1,6 @@
 from pathlib import Path
-from typing import List
-from fastapi import FastAPI, HTTPException, Depends, File, UploadFile, Form
+from typing import List, Optional
+from fastapi import FastAPI, HTTPException, Depends, File, UploadFile, Form, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse, RedirectResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -110,6 +110,37 @@ class TestRequest(BaseModel):
 class MeetingRequest(BaseModel):
     nume_materie: str
 
+class ExercitiuCreate(BaseModel):
+    capitol: str
+    subiect: str
+    text: str
+    tip: str
+    autor: Optional[str] = None
+    dificultate: int = 3
+    puncte: Optional[int] = None
+    subiectLabel: Optional[str] = None
+    cerinte: Optional[str] = None
+    sursa: str = "comunitate"
+    useAI: bool = False
+    barem: Optional[str] = None
+    imageData: Optional[str] = None
+    optiuni: Optional[List[str]] = None
+    raspuns_corect: Optional[int] = None
+
+class ExercitiuUpdate(BaseModel):
+    capitol: Optional[str] = None
+    subiect: Optional[str] = None
+    text: Optional[str] = None
+    tip: Optional[str] = None
+    dificultate: Optional[int] = None
+    puncte: Optional[int] = None
+    subiectLabel: Optional[str] = None
+    cerinte: Optional[str] = None
+    barem: Optional[str] = None
+    imageData: Optional[str] = None
+    optiuni: Optional[List[str]] = None
+    raspuns_corect: Optional[int] = None
+
 # ============================================================
 # HELPER MIME TYPE
 # ============================================================
@@ -123,6 +154,304 @@ def get_mime_type(filename: str) -> str:
         ".c": "text/plain", ".py": "text/plain",
         ".js": "text/plain", ".html": "text/html",
     }.get(ext, "application/octet-stream")
+
+# ============================================================
+# ============================================================
+# ENDPOINT-URI PENTRU EXERCIȚII - NOI
+# ============================================================
+
+# 1. GET /api/exercitii - Returnează toate exercițiile
+@app.get("/api/exercitii")
+async def get_exercitii(
+    payload: dict = Depends(verify_token),
+    capitol: Optional[str] = Query(None, description="Filtrare după capitol"),
+    subiect: Optional[str] = Query(None, description="Filtrare după subiect (s1, s2, s3)")
+):
+    db = get_supabase()
+    try:
+        query = db.table("exercitii").select("*")
+        
+        if capitol:
+            query = query.eq("capitol", capitol)
+        if subiect:
+            query = query.eq("subiect", subiect)
+            
+        response = query.order("id", desc=True).execute()
+        
+        exercitii = []
+        for row in response.data:
+            ex = {
+                'id': row.get('id'),
+                'capitol': row.get('capitol'),
+                'subiect': row.get('subiect'),
+                'text': row.get('text'),
+                'tip': row.get('tip'),
+                'autor': row.get('autor'),
+                'dificultate': row.get('dificultate', 3),
+                'puncte': row.get('puncte'),
+                'subiectLabel': row.get('subiect_label'),
+                'cerinte': row.get('cerinte'),
+                'sursa': row.get('sursa', 'comunitate'),
+                'useAI': row.get('use_ai', False),
+                'barem': row.get('barem'),
+                'imageData': row.get('image_data'),
+                'optiuni': row.get('optiuni', []) if isinstance(row.get('optiuni'), list) else [],
+                'raspuns_corect': row.get('raspuns_corect')
+            }
+            exercitii.append(ex)
+        
+        return JSONResponse({
+            'exercitii': exercitii,
+            'total': len(exercitii)
+        })
+        
+    except Exception as e:
+        print(f"❌ Eroare la preluarea exercițiilor: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# 2. POST /api/exercitii - Salvează un exercițiu nou
+@app.post("/api/exercitii")
+async def create_exercitiu(
+    exercitiu: ExercitiuCreate,
+    payload: dict = Depends(verify_token)
+):
+    db = get_supabase()
+    try:
+        # Setează autorul
+        autor = exercitiu.autor or payload.get("email", "").split('@')[0]
+        
+        # Verifică dacă exercițiul există deja
+        check = db.table("exercitii").select("id").eq("text", exercitiu.text).eq("autor", autor).execute()
+        if check.data:
+            raise HTTPException(status_code=409, detail="Exercițiul există deja!")
+        
+        # Pregătește datele pentru inserare
+        data = {
+            "capitol": exercitiu.capitol,
+            "subiect": exercitiu.subiect,
+            "text": exercitiu.text,
+            "tip": exercitiu.tip,
+            "autor": autor,
+            "dificultate": exercitiu.dificultate,
+            "puncte": exercitiu.puncte,
+            "subiect_label": exercitiu.subiectLabel,
+            "cerinte": exercitiu.cerinte,
+            "sursa": exercitiu.sursa,
+            "use_ai": exercitiu.useAI,
+            "barem": exercitiu.barem,
+            "image_data": exercitiu.imageData,
+            "optiuni": exercitiu.optiuni,
+            "raspuns_corect": exercitiu.raspuns_corect,
+            "created_at": datetime.now().isoformat()
+        }
+        
+        response = db.table("exercitii").insert(data).execute()
+        
+        if not response.data:
+            raise HTTPException(status_code=500, detail="Eroare la salvarea exercițiului!")
+        
+        return {
+            "message": "Exercițiu creat cu succes!",
+            "id": response.data[0].get('id')
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"❌ Eroare la crearea exercițiului: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# 3. GET /api/exercitii/{ex_id} - Returnează un exercițiu specific
+@app.get("/api/exercitii/{ex_id}")
+async def get_exercitiu_by_id(
+    ex_id: int,
+    payload: dict = Depends(verify_token)
+):
+    db = get_supabase()
+    try:
+        response = db.table("exercitii").select("*").eq("id", ex_id).execute()
+        
+        if not response.data:
+            raise HTTPException(status_code=404, detail="Exercițiu negăsit!")
+        
+        row = response.data[0]
+        return {
+            'id': row.get('id'),
+            'capitol': row.get('capitol'),
+            'subiect': row.get('subiect'),
+            'text': row.get('text'),
+            'tip': row.get('tip'),
+            'autor': row.get('autor'),
+            'dificultate': row.get('dificultate', 3),
+            'puncte': row.get('puncte'),
+            'subiectLabel': row.get('subiect_label'),
+            'cerinte': row.get('cerinte'),
+            'sursa': row.get('sursa', 'comunitate'),
+            'useAI': row.get('use_ai', False),
+            'barem': row.get('barem'),
+            'imageData': row.get('image_data'),
+            'optiuni': row.get('optiuni', []) if isinstance(row.get('optiuni'), list) else [],
+            'raspuns_corect': row.get('raspuns_corect')
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"❌ Eroare la preluarea exercițiului: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# 4. PUT /api/exercitii/{ex_id} - Actualizează un exercițiu
+@app.put("/api/exercitii/{ex_id}")
+async def update_exercitiu(
+    ex_id: int,
+    exercitiu: ExercitiuUpdate,
+    payload: dict = Depends(verify_token)
+):
+    db = get_supabase()
+    try:
+        # Verifică dacă exercițiul există
+        check = db.table("exercitii").select("autor").eq("id", ex_id).execute()
+        if not check.data:
+            raise HTTPException(status_code=404, detail="Exercițiu negăsit!")
+        
+        autor = check.data[0].get('autor')
+        current_user = payload.get("email", "").split('@')[0]
+        
+        # Verifică permisiunile
+        if autor != current_user and payload.get("role") != "teacher":
+            raise HTTPException(status_code=403, detail="Nu ai permisiunea să editezi acest exercițiu!")
+        
+        # Construiește datele de actualizare
+        update_data = {}
+        if exercitiu.capitol is not None:
+            update_data["capitol"] = exercitiu.capitol
+        if exercitiu.subiect is not None:
+            update_data["subiect"] = exercitiu.subiect
+        if exercitiu.text is not None:
+            update_data["text"] = exercitiu.text
+        if exercitiu.tip is not None:
+            update_data["tip"] = exercitiu.tip
+        if exercitiu.dificultate is not None:
+            update_data["dificultate"] = exercitiu.dificultate
+        if exercitiu.puncte is not None:
+            update_data["puncte"] = exercitiu.puncte
+        if exercitiu.subiectLabel is not None:
+            update_data["subiect_label"] = exercitiu.subiectLabel
+        if exercitiu.cerinte is not None:
+            update_data["cerinte"] = exercitiu.cerinte
+        if exercitiu.barem is not None:
+            update_data["barem"] = exercitiu.barem
+        if exercitiu.imageData is not None:
+            update_data["image_data"] = exercitiu.imageData
+        if exercitiu.optiuni is not None:
+            update_data["optiuni"] = exercitiu.optiuni
+        if exercitiu.raspuns_corect is not None:
+            update_data["raspuns_corect"] = exercitiu.raspuns_corect
+        
+        if not update_data:
+            raise HTTPException(status_code=400, detail="Niciun câmp de actualizat!")
+        
+        response = db.table("exercitii").update(update_data).eq("id", ex_id).execute()
+        
+        return {"message": "Exercițiu actualizat cu succes!"}
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"❌ Eroare la actualizarea exercițiului: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# 5. DELETE /api/exercitii/{ex_id} - Șterge un exercițiu
+@app.delete("/api/exercitii/{ex_id}")
+async def delete_exercitiu(
+    ex_id: int,
+    payload: dict = Depends(verify_token)
+):
+    db = get_supabase()
+    try:
+        # Verifică dacă exercițiul există
+        check = db.table("exercitii").select("autor").eq("id", ex_id).execute()
+        if not check.data:
+            raise HTTPException(status_code=404, detail="Exercițiu negăsit!")
+        
+        autor = check.data[0].get('autor')
+        current_user = payload.get("email", "").split('@')[0]
+        
+        # Verifică permisiunile
+        if autor != current_user and payload.get("role") != "teacher":
+            raise HTTPException(status_code=403, detail="Nu ai permisiunea să ștergi acest exercițiu!")
+        
+        db.table("exercitii").delete().eq("id", ex_id).execute()
+        
+        return {"message": "Exercițiu șters cu succes!"}
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"❌ Eroare la ștergerea exercițiului: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# 6. POST /api/exercitii/sync - Sincronizează mai multe exerciții
+@app.post("/api/exercitii/sync")
+async def sync_exercitii(
+    exercitii: List[ExercitiuCreate],
+    payload: dict = Depends(verify_token)
+):
+    db = get_supabase()
+    try:
+        autor = payload.get("email", "").split('@')[0]
+        salvate = 0
+        existente = 0
+        
+        for ex in exercitii:
+            # Setează autorul
+            ex_autor = ex.autor or autor
+            
+            # Verifică dacă există
+            check = db.table("exercitii").select("id").eq("text", ex.text).eq("autor", ex_autor).execute()
+            if check.data:
+                existente += 1
+                continue
+            
+            # Inserează
+            data = {
+                "capitol": ex.capitol,
+                "subiect": ex.subiect,
+                "text": ex.text,
+                "tip": ex.tip,
+                "autor": ex_autor,
+                "dificultate": ex.dificultate,
+                "puncte": ex.puncte,
+                "subiect_label": ex.subiectLabel,
+                "cerinte": ex.cerinte,
+                "sursa": ex.sursa,
+                "use_ai": ex.useAI,
+                "barem": ex.barem,
+                "image_data": ex.imageData,
+                "optiuni": ex.optiuni,
+                "raspuns_corect": ex.raspuns_corect,
+                "created_at": datetime.now().isoformat()
+            }
+            
+            response = db.table("exercitii").insert(data).execute()
+            if response.data:
+                salvate += 1
+        
+        return {
+            "message": f"Sincronizare completă! {salvate} exerciții salvate, {existente} deja existente.",
+            "salvate": salvate,
+            "existente": existente
+        }
+        
+    except Exception as e:
+        print(f"❌ Eroare la sincronizare: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 # ============================================================
 # UPLOAD RESURSĂ
@@ -236,7 +565,7 @@ async def get_resurse(payload: dict = Depends(verify_token)):
         raise HTTPException(status_code=500, detail=str(e))
 
 # ============================================================
-# GET RESOURCE URL - NOU ENDPOINT
+# GET RESOURCE URL
 # ============================================================
 @app.get("/api/resurse/{file_id}/url")
 async def get_resource_url(file_id: int, payload: dict = Depends(verify_token)):
@@ -310,7 +639,7 @@ async def delete_resource(file_id: int, payload: dict = Depends(verify_token)):
         raise HTTPException(status_code=500, detail=str(e))
 
 # ============================================================
-# DOWNLOAD / PREVIEW - OPTIMIZAT
+# DOWNLOAD / PREVIEW
 # ============================================================
 @app.get("/download-resource/{file_id}")
 async def download_resource(file_id: int, payload: dict = Depends(verify_token)):
