@@ -1301,6 +1301,18 @@ document.addEventListener('DOMContentLoaded', async () => {
             document.getElementById('search-results').classList.remove('visible');
         }
     });
+    document.addEventListener('keydown', function(e) {
+    // Ctrl+F sau Cmd+F - focus pe bara de căutare
+    if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+        e.preventDefault();
+        document.getElementById('search-input').focus();
+    }
+    // Escape - închide rezultatele căutării
+    if (e.key === 'Escape') {
+        document.getElementById('search-results').classList.remove('visible');
+        document.getElementById('search-input').blur();
+    }
+});
 });
 
 // ============================================================
@@ -1380,6 +1392,7 @@ function handleSearch(query) {
     const resultsContainer = document.getElementById('search-results');
     const clearBtn = document.getElementById('search-clear');
     
+    // Dacă query-ul are mai puțin de 2 caractere, ascunde rezultatele
     if (query.trim().length < 2) {
         resultsContainer.classList.remove('visible');
         clearBtn.classList.remove('visible');
@@ -1388,12 +1401,28 @@ function handleSearch(query) {
     
     clearBtn.classList.add('visible');
     
-    // Caută în toate exercițiile
-    const results = allExercitii.filter(ex => 
-        ex.text.toLowerCase().includes(query.toLowerCase().trim())
-    );
+    // Normalizează query-ul pentru căutare (elimină diacritice, litere mari)
+    const searchQuery = normalizeSearchText(query.trim());
+    
+    // Caută în toate exercițiile după textul REAL al enunțului
+    const results = allExercitii.filter(ex => {
+        // Normalizează și textul enunțului pentru comparare
+        const exerciseText = normalizeSearchText(ex.text);
+        // Verifică dacă query-ul este inclus în enunț
+        return exerciseText.includes(searchQuery);
+    });
     
     displaySearchResults(results, query);
+}
+
+function normalizeSearchText(text) {
+    return text
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '') // Elimină diacritice (ă, î, ș, ț, â)
+        .replace(/[^a-z0-9\s]/g, ' ') // Înlocuiește caracterele speciale cu spațiu
+        .replace(/\s+/g, ' ') // Elimină spațiile multiple
+        .trim();
 }
 
 function performSearch() {
@@ -1404,7 +1433,6 @@ function performSearch() {
     }
     handleSearch(query);
 }
-
 function clearSearch() {
     document.getElementById('search-input').value = '';
     document.getElementById('search-results').classList.remove('visible');
@@ -1427,23 +1455,40 @@ function displaySearchResults(results, query) {
     }
     
     let html = '';
-    results.forEach((ex, index) => {
+    // Limitează rezultatele la maximum 10 pentru a nu aglomera
+    const displayResults = results.slice(0, 10);
+    
+    displayResults.forEach((ex, index) => {
         const subiectNume = ex.subiect === 's1' ? 'Subiectul I' : (ex.subiect === 's2' ? 'Subiectul II' : 'Subiectul III');
         const tipNume = ex.tip === 'grila' ? 'Grila' : (ex.tip === 'cod' ? 'Programare' : 'Pseudocod');
         
         // Evidențiază textul căutat în enunț
         let highlightedText = ex.text;
         try {
-            const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+            // Escape caractere speciale din query pentru regex
+            const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(`(${escapedQuery})`, 'gi');
             highlightedText = ex.text.replace(regex, '<span class="highlight-match">$1</span>');
         } catch(e) {
             highlightedText = ex.text;
         }
         
+        // Dacă textul este prea lung, trunchiază
+        const maxLength = 200;
+        let displayText = highlightedText;
+        if (displayText.length > maxLength) {
+            // Găsește poziția primului match pentru a trunchia inteligent
+            const matchIndex = displayText.toLowerCase().indexOf(query.toLowerCase());
+            if (matchIndex > maxLength / 2) {
+                displayText = '...' + displayText.substring(Math.max(0, matchIndex - 50), matchIndex + 100) + '...';
+            } else {
+                displayText = displayText.substring(0, maxLength) + '...';
+            }
+        }
+        
         html += `
             <div class="result-item" onclick="redirectToExercise('${ex.id}')">
-                <div class="result-title">${highlightedText.substring(0, 150)}${ex.text.length > 150 ? '...' : ''}</div>
-                <div class="result-preview">${ex.text.substring(0, 80)}${ex.text.length > 80 ? '...' : ''}</div>
+                <div class="result-title">${displayText}</div>
                 <div class="result-meta">
                     <span class="badge badge-${ex.subiect}">${subiectNume}</span>
                     <span class="badge badge-${ex.tip}">${tipNume}</span>
@@ -1453,6 +1498,15 @@ function displaySearchResults(results, query) {
             </div>
         `;
     });
+    
+    // Dacă sunt mai multe rezultate decât cele afișate
+    if (results.length > 10) {
+        html += `
+            <div class="result-item" style="text-align:center; color:var(--text-secondary); font-style:italic; cursor:default;">
+                <span>+ încă ${results.length - 10} rezultate</span>
+            </div>
+        `;
+    }
     
     container.innerHTML = html;
     container.classList.add('visible');
