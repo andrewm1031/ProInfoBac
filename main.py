@@ -847,17 +847,19 @@ def get_user(payload: dict = Depends(verify_token)):
                 "id": user.get("id"), 
                 "email": user.get("email"), 
                 "role": user.get("role"),
-                "name": user.get("name") or user.get("email").split('@')[0]
+                "name": user.get("name") or user.get("email").split('@')[0],
+                "createdAt": user.get("created_at") or user.get("createdAt") or datetime.now().isoformat()
             }
         return {
             "id": user_id, 
             "email": payload.get("email"), 
             "role": payload.get("role"),
-            "name": payload.get("email", "").split('@')[0]
+            "name": payload.get("email", "").split('@')[0],
+            "createdAt": datetime.now().isoformat()
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
-
+    
 @app.post("/login")
 def login_user(login: UserLogin):
     db = get_supabase()
@@ -895,12 +897,17 @@ def register_user(user: UserRegister):
     try:
         if db.table("users").select("id").eq("email", user.email).execute().data:
             raise HTTPException(status_code=400, detail="Acest email este deja înregistrat!")
+        
+        from datetime import datetime
+        
         response = db.table("users").insert({
             "email": user.email, 
             "password_hash": user.password,
             "role": user.role, 
-            "created_at": datetime.now().isoformat()
+            "created_at": datetime.now().isoformat(),
+            "name": user.email.split('@')[0]
         }).execute()
+        
         if response.data:
             u = response.data[0]
             return {
@@ -909,13 +916,15 @@ def register_user(user: UserRegister):
                 "user": {
                     "email": u.get("email"), 
                     "role": u.get("role"), 
-                    "id": u.get("id")
+                    "id": u.get("id"),
+                    "createdAt": u.get("created_at") or u.get("createdAt") or datetime.now().isoformat()
                 }
             }
         raise HTTPException(status_code=500, detail="Eroare la salvarea utilizatorului!")
     except HTTPException:
         raise
     except Exception as e:
+        print(f"❌ Eroare la înregistrare: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/request-password-reset")
