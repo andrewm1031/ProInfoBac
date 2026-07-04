@@ -208,7 +208,6 @@
             flex-wrap: wrap;
         }
         .card-title i { color: var(--primary); }
-        .card-title .spacer { flex: 1; }
         
         /* ===== BREADCRUMB ===== */
         .breadcrumb {
@@ -821,15 +820,6 @@
             <div class="card-title">
                 <i class="fas fa-list"></i> Resurse disponibile
                 <span style="font-size:0.8rem; font-weight:400; color:var(--text-secondary); margin-left:0.5rem;" id="resurse-count">(0 resurse)</span>
-                <span class="spacer"></span>
-                <div class="flex gap-1">
-                    <button class="btn btn-outline btn-sm" onclick="refreshResurse()" id="refresh-btn">
-                        <i class="fas fa-sync-alt"></i> Reîmprospătează
-                    </button>
-                    <button class="btn btn-warning btn-sm" onclick="refreshHard()">
-                        <i class="fas fa-trash-alt"></i> Reset cache
-                    </button>
-                </div>
             </div>
             <div id="loading-resurse" class="loading-spinner">
                 <i class="fas fa-spinner fa-spin"></i>
@@ -1085,43 +1075,6 @@
             afiseazaResurse();
             actualizeazaStatistici();
             isLoading = false;
-        }
-
-        // ============================================================
-        // REFRESH
-        // ============================================================
-        async function refreshResurse() {
-            const btn = document.getElementById('refresh-btn');
-            if (btn) {
-                btn.disabled = true;
-                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Se încarcă...';
-            }
-            
-            await incarcaResurse(true);
-            
-            if (btn) {
-                btn.disabled = false;
-                btn.innerHTML = '<i class="fas fa-sync-alt"></i> Reîmprospătează';
-            }
-            
-            showToast('🔄 Resurse reîmprospătate!');
-        }
-
-        async function refreshHard() {
-            if (!confirm('Sigur dorești să resetezi cache-ul local? Datele vor fi reîncărcate de pe server.')) return;
-            
-            // Șterge toate datele din localStorage
-            localStorage.removeItem('bibliotecaResurse');
-            localStorage.removeItem('bibliotecaResurseCache');
-            localStorage.removeItem('bibliotecaResurseCacheTime');
-            
-            // Resetează array-ul
-            resurse = [];
-            
-            // Reîncarcă de pe server
-            await incarcaResurse(true);
-            
-            showToast('🗑️ Cache resetat, date reîncărcate de pe server!');
         }
 
         // ============================================================
