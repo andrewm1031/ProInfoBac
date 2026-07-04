@@ -1149,6 +1149,8 @@ async def test_exercitii(payload: dict = Depends(verify_token)):
         if "does not exist" in error_msg:
             return {"status": "❌ Tabela nu există", "error": error_msg}
         return {"status": "⚠️ Altă eroare", "error": error_msg}
+    
+    
 
 # ============================================================
 # RUN
