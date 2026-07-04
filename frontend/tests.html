@@ -1052,6 +1052,7 @@
                         <option value="backtracking">Backtracking</option>
                         <option value="arbori">Arbori</option>
                         <option value="structuri">Structuri de date</option>
+                        <option value="fisiere">Fișiere</option>
                         <option value="mixed">Mixt (toate)</option>
                     </select>
                 </div>
@@ -1200,6 +1201,7 @@
                     <option value="backtracking">Backtracking</option>
                     <option value="arbori">Arbori</option>
                     <option value="structuri">Structuri de date</option>
+                    <option value="fisiere">Fișiere</option>
                 </select>
             </div>
 
@@ -2605,6 +2607,7 @@ function editeazaCapitol(exercitiuId) {
             <option value="backtracking" ${oldCapitol === 'backtracking' ? 'selected' : ''}>Backtracking</option>
             <option value="arbori" ${oldCapitol === 'arbori' ? 'selected' : ''}>Arbori</option>
             <option value="structuri" ${oldCapitol === 'structuri' ? 'selected' : ''}>Structuri de date</option>
+            <option value="fisiere" ${oldCapitol === 'fisiere' ? 'selected' : ''}>Fișiere</option>
         </select>
         <button class="btn btn-success btn-sm" onclick="salveazaCapitol('${exercitiuId}')">
             <i class="fas fa-save"></i> Salvează
@@ -2692,7 +2695,8 @@ function incarcaBiblioteca() {
         'grafuri': 'Grafuri',
         'backtracking': 'Backtracking',
         'arbori': 'Arbori',
-        'structuri': 'Structuri de date'
+        'structuri': 'Structuri de date',
+        'fisiere': 'Fișiere'
     };
     
     let html = '';
