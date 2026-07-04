@@ -205,8 +205,10 @@
             align-items: center;
             gap: 0.6rem;
             color: var(--text-primary);
+            flex-wrap: wrap;
         }
         .card-title i { color: var(--primary); }
+        .card-title .spacer { flex: 1; }
         
         /* ===== BREADCRUMB ===== */
         .breadcrumb {
@@ -617,6 +619,7 @@
         .mt-1 { margin-top: 1rem; }
         .flex { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
         .hidden { display: none !important; }
+        .gap-1 { gap: 0.5rem; }
     </style>
 </head>
 <body>
@@ -818,6 +821,15 @@
             <div class="card-title">
                 <i class="fas fa-list"></i> Resurse disponibile
                 <span style="font-size:0.8rem; font-weight:400; color:var(--text-secondary); margin-left:0.5rem;" id="resurse-count">(0 resurse)</span>
+                <span class="spacer"></span>
+                <div class="flex gap-1">
+                    <button class="btn btn-outline btn-sm" onclick="refreshResurse()" id="refresh-btn">
+                        <i class="fas fa-sync-alt"></i> Reîmprospătează
+                    </button>
+                    <button class="btn btn-warning btn-sm" onclick="refreshHard()">
+                        <i class="fas fa-trash-alt"></i> Reset cache
+                    </button>
+                </div>
             </div>
             <div id="loading-resurse" class="loading-spinner">
                 <i class="fas fa-spinner fa-spin"></i>
@@ -907,45 +919,6 @@
         }
 
         // ============================================================
-        // VERIFICĂ TOKEN-UL
-        // ============================================================
-        async function verificaToken() {
-            const token = localStorage.getItem('accessToken');
-            
-            if (!token) {
-                console.log('ℹ️ Mod demo - fără token');
-                return true;
-            }
-            
-            try {
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 5000);
-                
-                const response = await fetch('/api/verify-token', {
-                    headers: {
-                        'Authorization': `Bearer ${token}`,
-                        'Content-Type': 'application/json'
-                    },
-                    signal: controller.signal
-                });
-                
-                clearTimeout(timeoutId);
-                
-                if (response.ok) {
-                    const data = await response.json();
-                    console.log('✅ Token valid:', data);
-                    return true;
-                } else {
-                    console.log('⚠️ Token invalid, mod demo');
-                    return true;
-                }
-            } catch (error) {
-                console.error('❌ Eroare verificare token:', error);
-                return true;
-            }
-        }
-
-        // ============================================================
         // AUTENTIFICARE
         // ============================================================
         async function verificaAutentificare() {
@@ -980,7 +953,7 @@
                     rolUtilizator = localStorage.getItem('rolUtilizator') || 'student';
                     return true;
                 }
-                    } catch (error) {
+            } catch (error) {
                 console.error('Eroare autentificare:', error);
                 rolUtilizator = localStorage.getItem('rolUtilizator') || 'guest';
                 return true;
@@ -1017,118 +990,139 @@
         // ÎNCARCĂ RESURSELE
         // ============================================================
         async function incarcaResurse(forceRefresh = false) {
-    if (isLoading) return;
-    isLoading = true;
-    
-    // Verifică cache-ul
-    if (!forceRefresh) {
-        const cached = localStorage.getItem('bibliotecaResurseCache');
-        const cachedTime = localStorage.getItem('bibliotecaResurseCacheTime');
-        
-        if (cached && cachedTime) {
-            const age = Date.now() - parseInt(cachedTime);
-            if (age < 5 * 60 * 1000) {
-                try {
-                    resurse = JSON.parse(cached);
-                    document.getElementById('loading-resurse').style.display = 'none';
-                    afiseazaResurse();
-                    actualizeazaStatistici();
-                    console.log('📦 Folosesc cache:', resurse.length, 'resurse');
-                    isLoading = false;
-                    return;
-                } catch (e) {
-                    console.warn('Cache corupt, reîncarc...');
+            if (isLoading) return;
+            isLoading = true;
+            
+            // Dacă forceRefresh, șterge cache-ul
+            if (forceRefresh) {
+                localStorage.removeItem('bibliotecaResurseCache');
+                localStorage.removeItem('bibliotecaResurseCacheTime');
+                localStorage.removeItem('bibliotecaResurse');
+            }
+            
+            // Verifică cache-ul
+            if (!forceRefresh) {
+                const cached = localStorage.getItem('bibliotecaResurseCache');
+                const cachedTime = localStorage.getItem('bibliotecaResurseCacheTime');
+                
+                if (cached && cachedTime) {
+                    const age = Date.now() - parseInt(cachedTime);
+                    if (age < 5 * 60 * 1000) {
+                        try {
+                            resurse = JSON.parse(cached);
+                            document.getElementById('loading-resurse').style.display = 'none';
+                            afiseazaResurse();
+                            actualizeazaStatistici();
+                            console.log('📦 Folosesc cache:', resurse.length, 'resurse');
+                            isLoading = false;
+                            return;
+                        } catch (e) {
+                            console.warn('Cache corupt, reîncarc...');
+                        }
+                    }
                 }
             }
-        }
-    }
-    
-    const token = localStorage.getItem('accessToken');
-    document.getElementById('loading-resurse').style.display = 'block';
-    
-    try {
-        const headers = {};
-        if (token) {
-            headers['Authorization'] = `Bearer ${token}`;
-        }
-        
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 10000);
-        
-        const response = await fetch('/api/resurse', {
-            headers: headers,
-            signal: controller.signal
-        });
-        
-        clearTimeout(timeoutId);
-        
-        if (response.ok) {
-            const data = await response.json();
-            console.log('📥 Date primite de la server:', data);
             
-            // Verifică formatul răspunsului
-            if (Array.isArray(data)) {
-                resurse = data;
-            } else if (data.resurse && Array.isArray(data.resurse)) {
-                resurse = data.resurse;
-            } else if (data.data && Array.isArray(data.data)) {
-                resurse = data.data;
-            } else {
-                console.warn('Format răspuns neașteptat:', data);
-                resurse = [];
-            }
+            const token = localStorage.getItem('accessToken');
+            document.getElementById('loading-resurse').style.display = 'block';
             
-            // Salvează în cache
-            if (resurse.length > 0) {
-                localStorage.setItem('bibliotecaResurseCache', JSON.stringify(resurse));
-                localStorage.setItem('bibliotecaResurseCacheTime', Date.now().toString());
-                localStorage.setItem('bibliotecaResurse', JSON.stringify(resurse));
-                console.log('✅ Resurse încărcate din server:', resurse.length);
-            } else {
-                // Încearcă să încarce din localStorage dacă serverul a returnat gol
-                const saved = JSON.parse(localStorage.getItem('bibliotecaResurse')) || [];
-                if (saved.length > 0) {
+            try {
+                const headers = {};
+                if (token) {
+                    headers['Authorization'] = `Bearer ${token}`;
+                }
+                
+                console.log('🔄 Încarc resurse de pe server...');
+                
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 10000);
+                
+                const response = await fetch('/api/resurse', {
+                    headers: headers,
+                    signal: controller.signal
+                });
+                
+                clearTimeout(timeoutId);
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    console.log('📥 Date primite de la server:', data);
+                    
+                    // Verifică formatul răspunsului
+                    if (Array.isArray(data)) {
+                        resurse = data;
+                    } else if (data.resurse && Array.isArray(data.resurse)) {
+                        resurse = data.resurse;
+                    } else if (data.data && Array.isArray(data.data)) {
+                        resurse = data.data;
+                    } else {
+                        console.warn('Format răspuns neașteptat:', data);
+                        resurse = [];
+                    }
+                    
+                    // Salvează în cache
+                    localStorage.setItem('bibliotecaResurseCache', JSON.stringify(resurse));
+                    localStorage.setItem('bibliotecaResurseCacheTime', Date.now().toString());
+                    localStorage.setItem('bibliotecaResurse', JSON.stringify(resurse));
+                    console.log('✅ Resurse încărcate din server:', resurse.length);
+                } else {
+                    console.warn('⚠️ Server a returnat status:', response.status);
+                    const saved = JSON.parse(localStorage.getItem('bibliotecaResurse')) || [];
                     resurse = saved;
-                    console.log('📦 Folosesc localStorage (server gol):', resurse.length);
+                    console.log('📦 Folosesc localStorage (fallback):', resurse.length);
                 }
+            } catch (error) {
+                console.error('❌ Eroare la încărcare:', error);
+                if (error.name === 'AbortError') {
+                    showToast('⏱️ Timeout - folosesc datele din cache', 'warning');
+                }
+                const saved = JSON.parse(localStorage.getItem('bibliotecaResurse')) || [];
+                resurse = saved;
+                console.log('📦 Folosesc localStorage (eroare):', resurse.length);
             }
-        } else {
-            const saved = JSON.parse(localStorage.getItem('bibliotecaResurse')) || [];
-            resurse = saved;
-            console.log('📦 Folosesc localStorage (fallback):', resurse.length);
+            
+            document.getElementById('loading-resurse').style.display = 'none';
+            afiseazaResurse();
+            actualizeazaStatistici();
+            isLoading = false;
         }
-    } catch (error) {
-        console.error('❌ Eroare la încărcare:', error);
-        if (error.name === 'AbortError') {
-            showToast('⏱️ Timeout - folosesc datele din cache', 'warning');
+
+        // ============================================================
+        // REFRESH
+        // ============================================================
+        async function refreshResurse() {
+            const btn = document.getElementById('refresh-btn');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Se încarcă...';
+            }
+            
+            await incarcaResurse(true);
+            
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-sync-alt"></i> Reîmprospătează';
+            }
+            
+            showToast('🔄 Resurse reîmprospătate!');
         }
-        const saved = JSON.parse(localStorage.getItem('bibliotecaResurse')) || [];
-        resurse = saved;
-        console.log('📦 Folosesc localStorage (eroare):', resurse.length);
-    }
-    
-    document.getElementById('loading-resurse').style.display = 'none';
-    afiseazaResurse();
-    actualizeazaStatistici();
-    isLoading = false;
-}
-    async function refreshResurse() {
-    const btn = document.querySelector('.card-title .btn-outline');
-    if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Se încarcă...';
-    }
-    
-    localStorage.removeItem('bibliotecaResurseCache');
-    localStorage.removeItem('bibliotecaResurseCacheTime');
-    
-    await incarcaResurse(true);
-    
-    if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-sync-alt"></i> Reîmprospătează';
-    }
-}
+
+        async function refreshHard() {
+            if (!confirm('Sigur dorești să resetezi cache-ul local? Datele vor fi reîncărcate de pe server.')) return;
+            
+            // Șterge toate datele din localStorage
+            localStorage.removeItem('bibliotecaResurse');
+            localStorage.removeItem('bibliotecaResurseCache');
+            localStorage.removeItem('bibliotecaResurseCacheTime');
+            
+            // Resetează array-ul
+            resurse = [];
+            
+            // Reîncarcă de pe server
+            await incarcaResurse(true);
+            
+            showToast('🗑️ Cache resetat, date reîncărcate de pe server!');
+        }
 
         // ============================================================
         // AFIȘEAZĂ RESURSELE
@@ -1153,8 +1147,9 @@
                 grid.innerHTML = `
                     <div class="empty-state" style="grid-column:1/-1;">
                         <i class="fas fa-inbox"></i>
-                        <h3>Nu există resurse</h3>
-                        <p>${resurse.length === 0 ? 'Încarcă prima resursă folosind formularul de mai sus.' : 'Nicio resursă nu corespunde filtrelor selectate.'}</p>
+                        <h3>${resurse.length === 0 ? 'Nu există resurse în bibliotecă' : 'Nicio resursă nu corespunde filtrelor'}</h3>
+                        <p>${resurse.length === 0 ? 'Încarcă prima resursă folosind formularul de mai sus.' : 'Încearcă să modifici filtrele pentru a vedea mai multe rezultate.'}</p>
+                        ${resurse.length === 0 && rolUtilizator === 'teacher' ? '<button class="btn btn-primary" onclick="document.getElementById(\'upload-section\').scrollIntoView({behavior:\'smooth\'})"><i class="fas fa-upload"></i> Încarcă o resursă</button>' : ''}
                     </div>
                 `;
                 return;
@@ -1173,7 +1168,7 @@
                 const numeCapitol = capitoleLabelMap[r.capitol] || r.capitol || 'Necategorisit';
                 
                 return `
-                    <div class="resource-card">
+                    <div class="resource-card" data-id="${r.id}">
                         <div class="file-icon ${iconClass}"><i class="fas ${icon}"></i></div>
                         <h4>${r.titlu}</h4>
                         ${r.descriere ? `<p style="font-size:0.85rem; color:var(--text-secondary);">${r.descriere}</p>` : ''}
@@ -1188,6 +1183,70 @@
                     </div>
                 `;
             }).join('');
+        }
+
+        // ============================================================
+        // ȘTERGE RESURSĂ
+        // ============================================================
+        async function stergeResursa(id) {
+            if (!confirm('Sigur dorești să ștergi această resursă?')) return;
+            
+            const token = localStorage.getItem('accessToken');
+            if (!token) { 
+                showToast('⚠️ Trebuie să fii autentificat!', 'error');
+                window.location.href = '/'; 
+                return; 
+            }
+            
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 10000);
+                
+                const response = await fetch(`/api/resurse/${id}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    signal: controller.signal
+                });
+                
+                clearTimeout(timeoutId);
+                
+                if (response.ok) {
+                    showToast('✅ Resursa a fost ștearsă cu succes!');
+                    
+                    // Șterge din array-ul local imediat
+                    resurse = resurse.filter(r => r.id !== id);
+                    
+                    // Șterge din localStorage complet
+                    localStorage.removeItem('bibliotecaResurse');
+                    localStorage.removeItem('bibliotecaResurseCache');
+                    localStorage.removeItem('bibliotecaResurseCacheTime');
+                    
+                    // Actualizează UI-ul imediat
+                    afiseazaResurse();
+                    actualizeazaStatistici();
+                    
+                    // Reîncarcă din server în fundal pentru a fi sigur
+                    setTimeout(async () => {
+                        await incarcaResurse(true);
+                    }, 300);
+                    
+                } else {
+                    const data = await response.json().catch(() => ({}));
+                    showToast('⚠️ ' + (data.detail || 'Eroare la ștergere'), 'error');
+                    await incarcaResurse(true);
+                }
+            } catch (error) {
+                console.error('❌ Eroare la ștergere:', error);
+                if (error.name === 'AbortError') {
+                    showToast('⏱️ Timeout - încearcă din nou', 'warning');
+                } else {
+                    showToast('⚠️ Eroare de conexiune: ' + error.message, 'error');
+                }
+                await incarcaResurse(true);
+            }
         }
 
         // ============================================================
@@ -1265,6 +1324,28 @@
                                 🖼️ ${data.original_name || 'image'}
                             </div>
                         `;
+                    } else if (fileType === 'code' || ['cpp', 'c', 'py', 'js'].includes(ext)) {
+                        try {
+                            const codeResponse = await fetch(data.url);
+                            const code = await codeResponse.text();
+                            body.innerHTML = `
+                                <div class="preview-code">${escapeHtml(code)}</div>
+                                <div style="margin-top:0.5rem;font-size:0.85rem;color:var(--text-secondary);text-align:center;">
+                                    💻 ${data.original_name || 'code'}
+                                </div>
+                            `;
+                        } catch (e) {
+                            body.innerHTML = `
+                                <div style="text-align:center;padding:2rem;">
+                                    <i class="fas ${tipIconMap[r.tip] || 'fa-file'}" style="font-size:4rem;color:var(--primary);"></i>
+                                    <h3 style="margin-top:1rem;">${r.titlu}</h3>
+                                    <p style="color:var(--text-secondary);">Codul nu poate fi afișat direct.</p>
+                                    <button class="btn btn-success" onclick="window.open('${data.url}', '_blank')" style="margin-top:1rem;">
+                                        <i class="fas fa-download"></i> Descarcă
+                                    </button>
+                                </div>
+                            `;
+                        }
                     } else {
                         body.innerHTML = `
                             <div style="text-align:center;padding:2rem;">
@@ -1336,13 +1417,19 @@
                     <div style="text-align:center;padding:2rem;color:var(--danger);">
                         <i class="fas fa-exclamation-circle" style="font-size:4rem;"></i>
                         <p style="margin-top:1rem;font-weight:600;">Eroare la încărcare</p>
-                        <p style="font-size:0.85rem;color:var(--text-secondary);">${error.message}</p>
+                        <p style="font-size:0.85rem;color:var(--text-secondary);">${escapeHtml(error.message)}</p>
                         <button class="btn btn-primary" onclick="previewResource(${id})" style="margin-top:1rem;">
                             <i class="fas fa-redo"></i> Încearcă din nou
                         </button>
                     </div>
                 `;
             }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
         }
 
         // ============================================================
@@ -1437,76 +1524,6 @@
         }
 
         // ============================================================
-        // ȘTERGE RESURSĂ
-        // ============================================================
-       async function stergeResursa(id) {
-    if (!confirm('Sigur dorești să ștergi această resursă?')) return;
-    
-    const token = localStorage.getItem('accessToken');
-    if (!token) { 
-        showToast('⚠️ Trebuie să fii autentificat!', 'error');
-        window.location.href = '/'; 
-        return; 
-    }
-    
-    // Salvează id-ul pentru a-l elimina din UI imediat
-    const idToDelete = id;
-    
-    try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 10000);
-        
-        const response = await fetch(`/api/resurse/${idToDelete}`, {
-            method: 'DELETE',
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-            },
-            signal: controller.signal
-        });
-        
-        clearTimeout(timeoutId);
-        
-        if (response.ok) {
-            showToast('✅ Resursa a fost ștearsă cu succes!');
-            
-            // Șterge din array-ul local imediat
-            resurse = resurse.filter(r => r.id !== idToDelete);
-            
-            // Șterge din localStorage complet
-            localStorage.removeItem('bibliotecaResurse');
-            localStorage.removeItem('bibliotecaResurseCache');
-            localStorage.removeItem('bibliotecaResurseCacheTime');
-            
-            // Actualizează UI-ul imediat
-            afiseazaResurse();
-            actualizeazaStatistici();
-            
-            // Reîncarcă din server în fundal pentru a fi sigur
-            setTimeout(async () => {
-                await incarcaResurse(true);
-            }, 500);
-            
-        } else {
-            const data = await response.json().catch(() => ({}));
-            showToast('⚠️ ' + (data.detail || 'Eroare la ștergere'), 'error');
-            
-            // În caz de eroare, reîncarcă pentru a restabili starea corectă
-            await incarcaResurse(true);
-        }
-    } catch (error) {
-        console.error('❌ Eroare la ștergere:', error);
-        if (error.name === 'AbortError') {
-            showToast('⏱️ Timeout - încearcă din nou', 'warning');
-        } else {
-            showToast('⚠️ Eroare de conexiune: ' + error.message, 'error');
-        }
-        // Reîncarcă pentru a fi sigur
-        await incarcaResurse(true);
-    }
-}
-
-        // ============================================================
         // UPLOAD
         // ============================================================
         function handleFile(file) {
@@ -1540,91 +1557,92 @@
         }
 
         async function uploadResource() {
-    if (rolUtilizator !== 'teacher') {
-        showToast('⚠️ Doar profesorii pot încărca!', 'error'); 
-        return; 
-    }
+            if (rolUtilizator !== 'teacher') {
+                showToast('⚠️ Doar profesorii pot încărca!', 'error'); 
+                return; 
+            }
 
-    const titlu = document.getElementById('resource-titlu').value.trim();
-    const desc = document.getElementById('resource-desc').value.trim();
-    const capitol = document.getElementById('resource-capitol').value;
-    const tip = document.getElementById('resource-tip').value;
+            const titlu = document.getElementById('resource-titlu').value.trim();
+            const desc = document.getElementById('resource-desc').value.trim();
+            const capitol = document.getElementById('resource-capitol').value;
+            const tip = document.getElementById('resource-tip').value;
 
-    if (!titlu) { showToast('⚠️ Introdu un titlu!', 'warning'); return; }
-    if (!selectedFile) { showToast('⚠️ Selectează un fișier!', 'warning'); return; }
+            if (!titlu) { showToast('⚠️ Introdu un titlu!', 'warning'); return; }
+            if (!selectedFile) { showToast('⚠️ Selectează un fișier!', 'warning'); return; }
 
-    const token = localStorage.getItem('accessToken');
-    if (!token) { 
-        showToast('⚠️ Trebuie să fii autentificat!', 'error');
-        window.location.href = '/'; 
-        return; 
-    }
+            const token = localStorage.getItem('accessToken');
+            if (!token) { 
+                showToast('⚠️ Trebuie să fii autentificat!', 'error');
+                window.location.href = '/'; 
+                return; 
+            }
 
-    const formData = new FormData();
-    formData.append('titlu', titlu);
-    formData.append('descriere', desc);
-    formData.append('capitol', capitol);
-    formData.append('tip', tip);
-    formData.append('file', selectedFile);
+            const formData = new FormData();
+            formData.append('titlu', titlu);
+            formData.append('descriere', desc);
+            formData.append('capitol', capitol);
+            formData.append('tip', tip);
+            formData.append('file', selectedFile);
 
-    const btn = document.getElementById('upload-btn');
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Se încarcă...';
+            const btn = document.getElementById('upload-btn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Se încarcă...';
 
-    try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 60000);
-        
-        const response = await fetch('/upload-resource', {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${token}` },
-            body: formData,
-            signal: controller.signal
-        });
-        
-        clearTimeout(timeoutId);
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 60000);
+                
+                const response = await fetch('/upload-resource', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` },
+                    body: formData,
+                    signal: controller.signal
+                });
+                
+                clearTimeout(timeoutId);
 
-        if (!response.ok) {
-            const data = await response.json().catch(() => ({}));
-            throw new Error(data.detail || `Eroare server: ${response.status}`);
+                if (!response.ok) {
+                    const data = await response.json().catch(() => ({}));
+                    throw new Error(data.detail || `Eroare server: ${response.status}`);
+                }
+
+                const data = await response.json();
+                console.log('✅ Upload response:', data);
+                
+                showToast('✅ Resursa încărcată cu succes!');
+                
+                // Curăță formularul
+                stergeFisierSelectat();
+                document.getElementById('resource-titlu').value = '';
+                document.getElementById('resource-desc').value = '';
+                
+                // Șterge cache-ul pentru a forța reîncărcarea
+                localStorage.removeItem('bibliotecaResurseCache');
+                localStorage.removeItem('bibliotecaResurseCacheTime');
+                localStorage.removeItem('bibliotecaResurse');
+                
+                // Așteaptă puțin și reîncarcă resursele
+                await new Promise(resolve => setTimeout(resolve, 500));
+                await incarcaResurse(true);
+                
+                // Forțează reafișarea
+                filtreazaResurse();
+                
+                // Scroll la lista de resurse
+                document.getElementById('resource-grid').scrollIntoView({ behavior: 'smooth' });
+                
+            } catch (error) {
+                console.error('❌ Upload error:', error);
+                if (error.name === 'AbortError') {
+                    showToast('⏱️ Timeout la încărcare - încearcă din nou', 'warning');
+                } else {
+                    showToast('⚠️ Eroare: ' + error.message, 'error');
+                }
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-cloud-upload-alt"></i> Încarcă resursa';
+            }
         }
-
-        const data = await response.json();
-        console.log('✅ Upload response:', data);
-        
-        showToast('✅ Resursa încărcată cu succes!');
-        
-        // Curăță formularul
-        stergeFisierSelectat();
-        document.getElementById('resource-titlu').value = '';
-        document.getElementById('resource-desc').value = '';
-        
-        // Șterge cache-ul pentru a forța reîncărcarea
-        localStorage.removeItem('bibliotecaResurseCache');
-        localStorage.removeItem('bibliotecaResurseCacheTime');
-        
-        // Așteaptă puțin și reîncarcă resursele
-        await new Promise(resolve => setTimeout(resolve, 500));
-        await incarcaResurse(true);
-        
-        // Forțează reafișarea
-        filtreazaResurse();
-        
-        // Scroll la lista de resurse
-        document.getElementById('resource-grid').scrollIntoView({ behavior: 'smooth' });
-        
-    } catch (error) {
-        console.error('❌ Upload error:', error);
-        if (error.name === 'AbortError') {
-            showToast('⏱️ Timeout la încărcare - încearcă din nou', 'warning');
-        } else {
-            showToast('⚠️ Eroare: ' + error.message, 'error');
-        }
-    } finally {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-cloud-upload-alt"></i> Încarcă resursa';
-    }
-}
 
         // ============================================================
         // FILTERE
@@ -1711,7 +1729,6 @@
 
             console.log('🚀 Inițializare pagină resurse...');
             
-            await verificaToken();
             await verificaAutentificare();
             actualizeazaUI();
             await incarcaResurse();
