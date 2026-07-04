@@ -1614,148 +1614,201 @@ function nextQuestion() {
 // ============================================================
 // EVALUATE WITH AI
 // ============================================================
+// ============================================================
+// EVALUARE OBIECTIVĂ - CA UN PROFESOR DE CORECTURĂ
+// ============================================================
 async function evaluateWithAI(answer, question) {
     return new Promise((resolve) => {
         setTimeout(() => {
+            // Normalizare text
             const normalizeText = (value) => (value || '')
                 .toLowerCase()
                 .normalize('NFD')
-                .replace(/[\u0300-\u036f]/g, '');
-
-            const tokenize = (value) => normalizeText(value)
-                .replace(/[^a-zăîșțâ0-9\s]/g, ' ')
-                .split(/\s+/)
-                .filter(Boolean);
-
-            const stopWords = new Set(['si', 'sau', 'sa', 'de', 'din', 'pentru', 'ca', 'cu', 'la', 'in', 'pe', 'prin', 'fi', 'fiecare', 'care', 'este', 'un', 'o', 'mai', 'multe', 'mai', 'mult', 'subiectul', 'exercitiul', 'exercițiul', 'cerinta', 'cerința', 'datele', 'rezultatul', 'rezultate', 'programul', 'program', 'algoritmul', 'algoritm', 'suma', 'produs', 'prim', 'par', 'impar', 'vector', 'sir', 'șir', 'matrice', 'graf', 'nod', 'muchie', 'arbore', 'ciclu', 'element', 'subpunct', 'subpuncte']);
-
-            const extractKeywords = (value) => tokenize(value).filter(word => word.length > 2 && !stopWords.has(word));
-
-            const extractSubparts = (text, barem) => {
-                const combined = `${text || ''} ${barem || ''}`.trim();
-                if (!combined) return [];
-
-                const labels = [...combined.matchAll(/\b([a-z]\)|[ivx]+\)|\d+\.)/g)].map(match => match[0]);
-                const fallbackLabels = [...combined.matchAll(/\b(a|b|c|d)\b/g)].map(match => match[0]);
-                const allLabels = [...new Set([...labels, ...fallbackLabels])];
-                if (allLabels.length < 2) return [];
-
-                const segments = [];
-                let lastIndex = 0;
-                allLabels.forEach((label) => {
-                    const index = combined.indexOf(label, lastIndex);
-                    if (index > -1) {
-                        const segment = combined.slice(lastIndex, index).trim();
-                        if (segment.length > 8) segments.push(segment);
-                        lastIndex = index + label.length;
-                    }
-                });
-                const lastSegment = combined.slice(lastIndex).trim();
-                if (lastSegment.length > 8) segments.push(lastSegment);
-                return segments.filter(Boolean);
-            };
+                .replace(/[\u0300-\u036f]/g, '')
+                .trim();
 
             const cleanAnswer = normalizeText(answer || '');
-            const cleanQuestion = normalizeText(question?.text || '');
             const cleanBarem = normalizeText(question?.barem || '');
-            const textContext = `${cleanQuestion} ${cleanBarem}`;
-            const subparts = extractSubparts(cleanQuestion, cleanBarem);
-            const isMultiPart = subparts.length >= 2;
-            let score = 0;
-            let feedback = [];
-            let isCorrect = false;
+            const cleanQuestion = normalizeText(question?.text || '');
 
-            const hasInclude = cleanAnswer.includes('#include') || cleanAnswer.includes('iostream') || cleanAnswer.includes('bits/stdc++');
-            const hasMain = cleanAnswer.includes('main');
-            const hasReturn = cleanAnswer.includes('return');
-            const hasInput = cleanAnswer.includes('cin') || cleanAnswer.includes('scanf') || cleanAnswer.includes('fgets') || cleanAnswer.includes('input') || cleanAnswer.includes('citeste') || cleanAnswer.includes('citesc');
-            const hasOutput = cleanAnswer.includes('cout') || cleanAnswer.includes('printf') || cleanAnswer.includes('print') || cleanAnswer.includes('afis') || cleanAnswer.includes('afiș');
-            const hasLoop = cleanAnswer.includes('for') || cleanAnswer.includes('while') || cleanAnswer.includes('do') || cleanAnswer.includes('range');
-            const hasCondition = cleanAnswer.includes('if') || cleanAnswer.includes('else') || cleanAnswer.includes('switch');
-            const hasRecursion = cleanAnswer.includes('recurs') || cleanAnswer.includes('functie') || cleanAnswer.includes('function');
-            const hasArithmetic = cleanAnswer.includes('%') || cleanAnswer.includes('==') || cleanAnswer.includes('!=') || cleanAnswer.includes('<=') || cleanAnswer.includes('>=') || cleanAnswer.includes('<') || cleanAnswer.includes('>') || cleanAnswer.includes('+') || cleanAnswer.includes('-') || cleanAnswer.includes('*') || cleanAnswer.includes('/');
-            const hasStructure = hasInclude || hasMain || hasInput || hasOutput || hasLoop || hasCondition || hasRecursion;
-            const partMarkers = ['a)', 'b)', 'c)', 'd)', 'i)', 'ii)', 'iii)', 'iv)', '1.', '2.', '3.', '4.'];
-            const hasPartMarkers = partMarkers.some(marker => textContext.includes(marker));
+            // === EXTRACT KEYWORDS DIN BAREM ===
+            const extractKeywords = (text) => {
+                const stopWords = new Set([
+                    'si', 'sau', 'sa', 'de', 'din', 'pentru', 'ca', 'cu', 'la', 'in', 'pe', 'prin',
+                    'fi', 'fiecare', 'care', 'este', 'un', 'o', 'mai', 'multe', 'mai', 'mult',
+                    'subiectul', 'exercitiul', 'exercițiul', 'cerinta', 'cerința', 'datele',
+                    'rezultatul', 'rezultate', 'programul', 'program', 'algoritmul', 'algoritm'
+                ]);
 
-            if (hasInclude) { score += 10; feedback.push('✅ Structura de bază C++ este prezentă'); }
-            else feedback.push('⚠️ Nu apare structura de bază C++');
+                const words = text
+                    .replace(/[^a-zăîșțâ0-9\s]/g, ' ')
+                    .split(/\s+/)
+                    .filter(word => word.length > 2 && !stopWords.has(word));
 
-            if (hasMain) { score += 12; feedback.push('✅ Funcția main() este prezentă'); }
-            else feedback.push('⚠️ Lipsește funcția main()');
-
-            if (hasReturn) { score += 8; feedback.push('✅ Instrucțiunea de încheiere este prezentă'); }
-            else feedback.push('⚠️ return 0 lipsește');
-
-            if (hasInput) { score += 12; feedback.push('✅ Citirea datelor este implementată'); }
-            else feedback.push('⚠️ Nu se citește input-ul necesar');
-
-            if (hasOutput) { score += 12; feedback.push('✅ Afișarea rezultatului este implementată'); }
-            else feedback.push('⚠️ Nu se afișează rezultatul');
-
-            if (hasLoop) { score += 10; feedback.push('✅ S-a folosit o structură repetitivă'); }
-            else if (hasRecursion) { score += 8; feedback.push('✅ S-a folosit o soluție recursivă sau funcțională'); }
-            else feedback.push('⚠️ Lipsesc structuri repetitive sau o variantă logică clară');
-
-            if (hasCondition) { score += 10; feedback.push('✅ Există logică condițională'); }
-            else feedback.push('⚠️ Lipsesc condiții sau decizii');
-
-            if (hasArithmetic) { score += 8; feedback.push('✅ S-au folosit operații relevante pentru problemă'); }
-            else feedback.push('⚠️ Lipsesc operații matematice sau de comparare');
-
-            if (isMultiPart || hasPartMarkers) {
-                const answerWords = new Set(extractKeywords(cleanAnswer));
-                const partsToCheck = subparts.length >= 2 ? subparts : ['a)', 'b)'];
-                let coveredSubparts = 0;
-                partsToCheck.forEach((part, index) => {
-                    const partKeywords = extractKeywords(part);
-                    const matches = partKeywords.filter(word => answerWords.has(word));
-                    const covered = matches.length >= 1 || partKeywords.some(word => cleanAnswer.includes(word));
-                    if (covered) coveredSubparts += 1;
-                    feedback.push(`📌 Subpunct ${index + 1}: ${covered ? 'acoperit' : 'neacoperit'}`);
-                });
-                const subpartScore = Math.round((coveredSubparts / partsToCheck.length) * 40);
-                score += subpartScore;
-                feedback.push(`✅ Acoperire subpuncte: ${coveredSubparts}/${partsToCheck.length} (${Math.round((coveredSubparts / partsToCheck.length) * 100)}%)`);
-            } else {
-                const hasRelevantContext = /suma|produs|cmmdc|cmmmc|prim|par|impar|vector|tablou|matrice|sir|șir|graf|nod|muchie|arbore|ciclu|fibonacci|factorial|palindrom|invers|divizor|media|maxim|minim|permutari|aranjamente|combinari|submultimi|regine|secventa|element/.test(textContext);
-                if (hasRelevantContext) {
-                    score += 8;
-                    feedback.push('✅ Codul este relevant pentru cerință');
-                } else {
-                    feedback.push('⚠️ Codul este prea generic față de cerință');
+                const phrases = [];
+                for (let i = 0; i < words.length - 1; i++) {
+                    phrases.push(words[i] + ' ' + words[i+1]);
+                    if (i < words.length - 2) {
+                        phrases.push(words[i] + ' ' + words[i+1] + ' ' + words[i+2]);
+                    }
                 }
+
+                return { words: new Set(words), phrases: new Set(phrases) };
+            };
+
+            // === EVALUARE COD C/C++ ===
+            const evalCode = () => {
+                let punctaj = 0;
+                const baremKW = extractKeywords(cleanBarem);
+                const answerLower = cleanAnswer;
+
+                // 1. Structura programului (max 20p)
+                if (answerLower.includes('#include')) punctaj += 5;
+                if (answerLower.includes('main')) punctaj += 5;
+                if (answerLower.includes('return')) punctaj += 5;
+                if (answerLower.includes('using namespace')) punctaj += 5;
+
+                // 2. Citire (max 15p)
+                if (answerLower.includes('cin') || answerLower.includes('scanf') || answerLower.includes('fgets')) {
+                    punctaj += 15;
+                }
+
+                // 3. Afișare (max 15p)
+                if (answerLower.includes('cout') || answerLower.includes('printf') || answerLower.includes('print')) {
+                    punctaj += 15;
+                }
+
+                // 4. Structuri repetitive (max 20p)
+                if (answerLower.includes('for') || answerLower.includes('while') || answerLower.includes('do')) {
+                    punctaj += 20;
+                }
+
+                // 5. Condiții (max 10p)
+                if (answerLower.includes('if') || answerLower.includes('else') || answerLower.includes('switch')) {
+                    punctaj += 10;
+                }
+
+                // 6. Cuvinte cheie din barem (max 20p)
+                let matchedWords = 0;
+                const answerWords = new Set(answerLower.split(/\s+/));
+                const baremWords = baremKW.words;
+                const baremPhrases = baremKW.phrases;
+
+                baremWords.forEach(word => {
+                    if (answerWords.has(word)) matchedWords++;
+                });
+
+                let matchedPhrases = 0;
+                baremPhrases.forEach(phrase => {
+                    if (answerLower.includes(phrase)) matchedPhrases++;
+                });
+
+                const totalBaremItems = baremWords.size + baremPhrases.size;
+                if (totalBaremItems > 0) {
+                    const totalMatched = matchedWords * 0.7 + matchedPhrases * 1.5;
+                    const maxPossible = baremWords.size * 0.7 + baremPhrases.size * 1.5;
+                    const scorBarem = Math.min(20, Math.round((totalMatched / maxPossible) * 20));
+                    punctaj += scorBarem;
+                } else {
+                    // Barem vag - verifică cuvinte cheie generale
+                    const generalKeywords = ['suma', 'produs', 'cmmdc', 'cmmmc', 'prim', 'par', 'impar', 'vector', 'tablou', 'matrice', 'graf', 'nod', 'muchie', 'arbore'];
+                    let generalMatch = 0;
+                    generalKeywords.forEach(kw => {
+                        if (answerLower.includes(kw)) generalMatch++;
+                    });
+                    punctaj += Math.min(20, generalMatch * 4);
+                }
+
+                // 7. Sintaxă de bază (max 10p)
+                if (answerLower.includes(';')) punctaj += 5;
+                if (answerLower.includes('{') && answerLower.includes('}')) punctaj += 5;
+
+                return Math.min(100, punctaj);
+            };
+
+            // === EVALUARE PSEUDOCOD / SCRIS ===
+            const evalScris = () => {
+                let punctaj = 0;
+                const baremKW = extractKeywords(cleanBarem);
+                const answerWords = new Set(cleanAnswer.split(/\s+/));
+                const baremWords = baremKW.words;
+                const baremPhrases = baremKW.phrases;
+
+                // Verifică cuvintele cheie din barem
+                let matchedWords = 0;
+                baremWords.forEach(word => {
+                    if (answerWords.has(word)) matchedWords++;
+                });
+
+                let matchedPhrases = 0;
+                baremPhrases.forEach(phrase => {
+                    if (cleanAnswer.includes(phrase)) matchedPhrases++;
+                });
+
+                const totalBaremItems = baremWords.size + baremPhrases.size;
+                if (totalBaremItems > 0) {
+                    const totalMatched = matchedWords * 0.6 + matchedPhrases * 1.2;
+                    const maxPossible = baremWords.size * 0.6 + baremPhrases.size * 1.2;
+                    punctaj = Math.min(100, Math.round((totalMatched / maxPossible) * 100));
+                } else {
+                    // Barem vag - verifică structura logică
+                    const hasAlgoritm = cleanAnswer.includes('algoritm') || cleanAnswer.includes('pas');
+                    const hasCitire = cleanAnswer.includes('citeste') || cleanAnswer.includes('citesc') || cleanAnswer.includes('input');
+                    const hasAfișare = cleanAnswer.includes('afis') || cleanAnswer.includes('afiș') || cleanAnswer.includes('output');
+                    const hasStructura = cleanAnswer.includes('pentru') || cleanAnswer.includes('cat timp') || cleanAnswer.includes('daca');
+
+                    if (hasAlgoritm) punctaj += 25;
+                    if (hasCitire) punctaj += 25;
+                    if (hasAfișare) punctaj += 25;
+                    if (hasStructura) punctaj += 25;
+                }
+
+                return Math.min(100, punctaj);
+            };
+
+            // === EVALUARE GRILĂ ===
+            const evalGrila = () => {
+                // Pentru grilă, evaluarea se face în submitAnswer
+                // Aici doar returnăm un scor neutru
+                return 0;
+            };
+
+            // === CALCUL PUNCTAJ ===
+            let scorFinal = 0;
+            const tip = question?.tip || 'scris';
+
+            if (tip === 'cod') {
+                scorFinal = evalCode();
+            } else if (tip === 'scris') {
+                scorFinal = evalScris();
+            } else if (tip === 'grila') {
+                scorFinal = 0; // Se evaluează separat în submitAnswer
             }
 
-            if (hasStructure && (hasLoop || hasCondition || hasRecursion)) {
-                score += 6;
-                feedback.push('✅ Abordarea este structurată și coerentă');
-            }
+            // === DETERMINARE CORECT ===
+            // Pragul pentru "corect" este 80% din punctaj
+            const isCorrect = scorFinal >= 80;
 
-            const percentage = Math.min(100, score);
-            isCorrect = percentage >= ((isMultiPart || hasPartMarkers) ? 70 : 75);
+            // === CONSTRUIRE FEEDBACK (DOAR PUNCTAJ) ===
+            let feedbackText = `📊 Punctaj obținut: ${scorFinal}/100\n`;
+            feedbackText += `📝 Stare: ${isCorrect ? '✅ SUFICIENT' : '❌ INSUFICIENT'}`;
 
-            let feedbackText = isCorrect ?
-                '✅ AI: Soluția pare corectă și bine structurată!\n' :
-                '⚠️ AI: Soluția are nevoie de îmbunătățiri:\n';
-
-            feedbackText += feedback.join('\n');
-            feedbackText += `\n\n📊 Scor AI: ${Math.round(percentage)}% (${Math.round(percentage)}/100)`;
-
-            if (isCorrect) {
-                feedbackText += '\n✅ AI confirmă: soluția are elementele cheie și o logică coerentă pentru cerință.';
+            if (scorFinal < 50) {
+                feedbackText += `\n⚠️ Punctaj sub 50% - necesară revizuire.`;
+            } else if (scorFinal < 80) {
+                feedbackText += `\n📖 Punctaj între 50% și 80% - mai sunt aspecte de îmbunătățit.`;
             } else {
-                feedbackText += '\n📝 Recomandări: urmărește să acoperi toate subpunctele, să ai citire/afișare și o logică clară pentru fiecare parte a cerinței.';
+                feedbackText += `\n🎯 Punctaj peste 80% - răspuns corect conform baremului.`;
             }
 
             resolve({
                 isCorrect: isCorrect,
                 feedback: feedbackText,
-                score: Math.round(percentage),
-                details: feedback,
-                isRelevant: (isMultiPart || hasPartMarkers) ? true : /suma|produs|cmmdc|cmmmc|prim|par|impar|vector|tablou|matrice|sir|șir|graf|nod|muchie|arbore|ciclu|fibonacci|factorial|palindrom|invers|divizor|media|maxim|minim|permutari|aranjamente|combinari|submultimi|regine|secventa|element/.test(textContext)
+                score: scorFinal,
+                details: [], // Nu mai returnăm detalii
+                isRelevant: true
             });
-        }, 800);
+        }, 600);
     });
 }
 
