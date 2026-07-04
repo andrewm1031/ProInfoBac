@@ -2069,11 +2069,28 @@ async function publicaExercitiu() {
 // EDITEAZĂ CAPITOLUL EXERCIȚIULUI
 // ============================================================
 function editeazaCapitol(exercitiuId) {
+    // Încărcăm exercițiile din localStorage
     let exercitiiComunitate = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
-    const exercitiu = exercitiiComunitate.find(ex => ex.id === exercitiuId);
+    
+    // Căutăm exercițiul - convertim ambele părți la string pentru comparare sigură
+    const exercitiu = exercitiiComunitate.find(ex => String(ex.id) === String(exercitiuId));
     
     if (!exercitiu) {
-        showToast('⚠️ Exercițiul nu a fost găsit în baza de date!');
+        // Încercăm să reîncărcăm din server
+        showToast('🔄 Încerc să reîncarc exercițiile...');
+        incarcaExercitiiComunitateDinServer().then(() => {
+            // Reîncărcăm biblioteca și încercăm din nou
+            incarcaBiblioteca();
+            setTimeout(() => {
+                const newItem = document.querySelector(`[data-exercitiu-id="${exercitiuId}"]`);
+                if (newItem) {
+                    newItem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    editeazaCapitol(exercitiuId);
+                } else {
+                    showToast('⚠️ Exercițiul nu a fost găsit în baza de date!');
+                }
+            }, 500);
+        });
         return;
     }
     
@@ -2095,9 +2112,11 @@ function editeazaCapitol(exercitiuId) {
         return;
     }
     
+    // Eliminăm formularul existent dacă există
     const existingForm = itemElement.querySelector('.edit-capitol-form');
     if (existingForm) existingForm.remove();
     
+    // Creăm formularul de editare
     const editForm = document.createElement('div');
     editForm.className = 'edit-capitol-form';
     editForm.innerHTML = `
@@ -2139,27 +2158,34 @@ function salveazaCapitol(exercitiuId) {
     
     const newCapitol = select.value;
     let exercitiiComunitate = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
-    const index = exercitiiComunitate.findIndex(ex => ex.id === exercitiuId);
+    
+    // Căutăm indexul - convertim ambele părți la string
+    const index = exercitiiComunitate.findIndex(ex => String(ex.id) === String(exercitiuId));
     
     if (index === -1) {
         showToast('⚠️ Exercițiul nu a fost găsit în baza de date!');
         return;
     }
     
+    // Actualizăm capitolul
     exercitiiComunitate[index].capitol = newCapitol;
     localStorage.setItem('exercitiiComunitate', JSON.stringify(exercitiiComunitate));
     
+    // Actualizăm lista globală
     allExercitii = incarcaExercitiiComunitate();
     
+    // Eliminăm formularul
     const itemElement = document.querySelector(`[data-exercitiu-id="${exercitiuId}"]`);
     if (itemElement) {
         const form = itemElement.querySelector('.edit-capitol-form');
         if (form) form.remove();
     }
     
+    // Reîncărcăm biblioteca
     incarcaBiblioteca();
     showToast(`✅ Capitolul a fost actualizat la "${newCapitol}"!`);
 }
+
 
 function anuleazaEditareCapitol(exercitiuId) {
     const itemElement = document.querySelector(`[data-exercitiu-id="${exercitiuId}"]`);
