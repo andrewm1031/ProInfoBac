@@ -1617,6 +1617,9 @@ function nextQuestion() {
 // ============================================================
 // EVALUARE OBIECTIVĂ - CA UN PROFESOR DE CORECTURĂ
 // ============================================================
+// ============================================================
+// EVALUARE OBIECTIVĂ - CA LA EXAMEN
+// ============================================================
 async function evaluateWithAI(answer, question) {
     return new Promise((resolve) => {
         setTimeout(() => {
@@ -1662,33 +1665,35 @@ async function evaluateWithAI(answer, question) {
                 const baremKW = extractKeywords(cleanBarem);
                 const answerLower = cleanAnswer;
 
-                // 1. Structura programului (max 20p)
-                if (answerLower.includes('#include')) punctaj += 5;
-                if (answerLower.includes('main')) punctaj += 5;
-                if (answerLower.includes('return')) punctaj += 5;
-                if (answerLower.includes('using namespace')) punctaj += 5;
+                // === 1. STRUCTURA PROGRAMULUI (20p) ===
+                let structura = 0;
+                if (answerLower.includes('#include')) structura += 5;
+                if (answerLower.includes('main')) structura += 5;
+                if (answerLower.includes('return')) structura += 5;
+                if (answerLower.includes('using namespace')) structura += 5;
+                punctaj += structura;
 
-                // 2. Citire (max 15p)
+                // === 2. CITIRE DATE (15p) ===
                 if (answerLower.includes('cin') || answerLower.includes('scanf') || answerLower.includes('fgets')) {
                     punctaj += 15;
                 }
 
-                // 3. Afișare (max 15p)
+                // === 3. AFIȘARE REZULTATE (15p) ===
                 if (answerLower.includes('cout') || answerLower.includes('printf') || answerLower.includes('print')) {
                     punctaj += 15;
                 }
 
-                // 4. Structuri repetitive (max 20p)
+                // === 4. STRUCTURI REPETITIVE (20p) ===
                 if (answerLower.includes('for') || answerLower.includes('while') || answerLower.includes('do')) {
                     punctaj += 20;
                 }
 
-                // 5. Condiții (max 10p)
+                // === 5. STRUCTURI CONDIȚIONALE (10p) ===
                 if (answerLower.includes('if') || answerLower.includes('else') || answerLower.includes('switch')) {
                     punctaj += 10;
                 }
 
-                // 6. Cuvinte cheie din barem (max 20p)
+                // === 6. ACCOPERIRE BAREM (20p) ===
                 let matchedWords = 0;
                 const answerWords = new Set(answerLower.split(/\s+/));
                 const baremWords = baremKW.words;
@@ -1710,7 +1715,7 @@ async function evaluateWithAI(answer, question) {
                     const scorBarem = Math.min(20, Math.round((totalMatched / maxPossible) * 20));
                     punctaj += scorBarem;
                 } else {
-                    // Barem vag - verifică cuvinte cheie generale
+                    // Dacă baremul este vag, verifică cuvinte cheie generale
                     const generalKeywords = ['suma', 'produs', 'cmmdc', 'cmmmc', 'prim', 'par', 'impar', 'vector', 'tablou', 'matrice', 'graf', 'nod', 'muchie', 'arbore'];
                     let generalMatch = 0;
                     generalKeywords.forEach(kw => {
@@ -1719,10 +1724,11 @@ async function evaluateWithAI(answer, question) {
                     punctaj += Math.min(20, generalMatch * 4);
                 }
 
-                // 7. Sintaxă de bază (max 10p)
+                // === 7. SINTAXĂ DE BAZĂ (10p) ===
                 if (answerLower.includes(';')) punctaj += 5;
                 if (answerLower.includes('{') && answerLower.includes('}')) punctaj += 5;
 
+                // Limitează la 100
                 return Math.min(100, punctaj);
             };
 
@@ -1751,7 +1757,7 @@ async function evaluateWithAI(answer, question) {
                     const maxPossible = baremWords.size * 0.6 + baremPhrases.size * 1.2;
                     punctaj = Math.min(100, Math.round((totalMatched / maxPossible) * 100));
                 } else {
-                    // Barem vag - verifică structura logică
+                    // Dacă baremul este vag, verifică structura logică
                     const hasAlgoritm = cleanAnswer.includes('algoritm') || cleanAnswer.includes('pas');
                     const hasCitire = cleanAnswer.includes('citeste') || cleanAnswer.includes('citesc') || cleanAnswer.includes('input');
                     const hasAfișare = cleanAnswer.includes('afis') || cleanAnswer.includes('afiș') || cleanAnswer.includes('output');
@@ -1766,14 +1772,7 @@ async function evaluateWithAI(answer, question) {
                 return Math.min(100, punctaj);
             };
 
-            // === EVALUARE GRILĂ ===
-            const evalGrila = () => {
-                // Pentru grilă, evaluarea se face în submitAnswer
-                // Aici doar returnăm un scor neutru
-                return 0;
-            };
-
-            // === CALCUL PUNCTAJ ===
+            // === CALCUL PUNCTAJ FINAL ===
             let scorFinal = 0;
             const tip = question?.tip || 'scris';
 
@@ -1785,27 +1784,36 @@ async function evaluateWithAI(answer, question) {
                 scorFinal = 0; // Se evaluează separat în submitAnswer
             }
 
-            // === DETERMINARE CORECT ===
-            // Pragul pentru "corect" este 80% din punctaj
-            const isCorrect = scorFinal >= 80;
-
-            // === CONSTRUIRE FEEDBACK (DOAR PUNCTAJ) ===
-            let feedbackText = `📊 Punctaj obținut: ${scorFinal}/100\n`;
-            feedbackText += `📝 Stare: ${isCorrect ? '✅ SUFICIENT' : '❌ INSUFICIENT'}`;
-
-            if (scorFinal < 50) {
-                feedbackText += `\n⚠️ Punctaj sub 50% - necesară revizuire.`;
-            } else if (scorFinal < 80) {
-                feedbackText += `\n📖 Punctaj între 50% și 80% - mai sunt aspecte de îmbunătățit.`;
+            // === DETERMINARE STARE ===
+            let stare = '';
+            let isCorrect = false;
+            
+            if (scorFinal >= 95) {
+                stare = '🎯 EXCELENT - răspuns perfect conform baremului';
+                isCorrect = true;
+            } else if (scorFinal >= 80) {
+                stare = '✅ CORECT - răspuns corect, mici imperfecțiuni';
+                isCorrect = true;
+            } else if (scorFinal >= 50) {
+                stare = '📖 PARȚIAL - răspuns parțial corect';
+                isCorrect = false;
+            } else if (scorFinal >= 30) {
+                stare = '⚠️ INSUFICIENT - răspunsul are lacune majore';
+                isCorrect = false;
             } else {
-                feedbackText += `\n🎯 Punctaj peste 80% - răspuns corect conform baremului.`;
+                stare = '❌ NESATISFĂCĂTOR - răspunsul nu corespunde cerințelor';
+                isCorrect = false;
             }
+
+            // === CONSTRUIRE MESAJ FINAL ===
+            let feedbackText = `📊 Punctaj: ${scorFinal}/100\n`;
+            feedbackText += `📝 ${stare}`;
 
             resolve({
                 isCorrect: isCorrect,
                 feedback: feedbackText,
                 score: scorFinal,
-                details: [], // Nu mai returnăm detalii
+                details: [],
                 isRelevant: true
             });
         }, 600);
