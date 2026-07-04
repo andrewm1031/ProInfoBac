@@ -717,7 +717,7 @@
                     <i class="fas fa-moon" id="theme-icon"></i>
                     <span id="theme-text">Dark</span>
                 </button>
-                <button class="btn btn-outline" onclick="window.location.href='/'">
+                <button class="btn btn-outline" onclick="logoutUser()">
                     <i class="fas fa-sign-out-alt"></i> Logout
                 </button>
             </div>
@@ -981,6 +981,19 @@
             
             updateToggleStatus();
         });
+
+        function logoutUser() {
+            try {
+                localStorage.removeItem('accessToken');
+                localStorage.removeItem('rolUtilizator');
+                localStorage.removeItem('numeUtilizator');
+                localStorage.removeItem('emailUtilizator');
+                sessionStorage.clear();
+            } catch (e) {
+                console.warn('Logout warning:', e);
+            }
+            window.location.replace('/');
+        }
 
         // ============================================================
         // UPDATE TOGGLE STATUS
@@ -1532,7 +1545,7 @@ int main() {
             varianta.s1.forEach((q, idx) => {
                 html += `
                     <div style="background:var(--bg-card); padding:0.8rem; border-radius:8px; margin-bottom:0.8rem; border:1px solid var(--border-color);">
-                        <p><strong>${idx+1}.</strong> ${q.text}</p>
+                        <div style="white-space:pre-wrap;"><strong>${idx+1}.</strong> ${q.text}</div>
                         ${q.imageData ? `<div style="margin:0.5rem 0;"><img src="${q.imageData}" style="max-width:100%; max-height:200px; border-radius:8px; border:1px solid var(--border-color);" /></div>` : ''}
                         ${q.hint ? `<p style="font-size:0.85rem; color:var(--text-secondary);"><i class="fas fa-lightbulb" style="color:var(--warning);"></i> ${q.hint}</p>` : ''}
                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; margin-top:0.5rem;">
@@ -1557,7 +1570,7 @@ int main() {
             varianta.s2.forEach((q, idx) => {
                 html += `
                     <div style="background:var(--bg-card); padding:0.8rem; border-radius:8px; margin-bottom:0.8rem; border:1px solid var(--border-color);">
-                        <p><strong>${idx+1}.</strong> ${q.text}</p>
+                        <div style="white-space:pre-wrap;"><strong>${idx+1}.</strong> ${q.text}</div>
                         ${q.imageData ? `<div style="margin:0.5rem 0;"><img src="${q.imageData}" style="max-width:100%; max-height:200px; border-radius:8px; border:1px solid var(--border-color);" /></div>` : ''}
                         ${q.hint ? `<p style="font-size:0.85rem; color:var(--text-secondary);"><i class="fas fa-lightbulb" style="color:var(--warning);"></i> ${q.hint}</p>` : ''}
                         <div class="form-group" style="margin-top:0.5rem;">
@@ -1579,7 +1592,7 @@ int main() {
                 if (q.tip === 'subpuncte') {
                     html += `
                         <div style="background:var(--bg-card); padding:0.8rem; border-radius:8px; margin-bottom:0.8rem; border:1px solid var(--border-color);">
-                            <p><strong>${idx+1}.</strong> ${q.cerinta}</p>
+                            <div style="white-space:pre-wrap;"><strong>${idx+1}.</strong> ${q.cerinta}</div>
                             ${q.imageData ? `<div style="margin:0.5rem 0;"><img src="${q.imageData}" style="max-width:100%; max-height:200px; border-radius:8px; border:1px solid var(--border-color);" /></div>` : ''}
                             ${q.hint ? `<p style="font-size:0.85rem; color:var(--text-secondary);"><i class="fas fa-lightbulb" style="color:var(--warning);"></i> ${q.hint}</p>` : ''}
                             <div class="form-group" style="margin-top:0.5rem;">
@@ -1595,7 +1608,7 @@ int main() {
                 } else {
                     html += `
                         <div style="background:var(--bg-card); padding:0.8rem; border-radius:8px; margin-bottom:0.8rem; border:1px solid var(--border-color);">
-                            <p><strong>${idx+1}.</strong> ${q.cerinta}</p>
+                            <div style="white-space:pre-wrap;"><strong>${idx+1}.</strong> ${q.cerinta}</div>
                             ${q.imageData ? `<div style="margin:0.5rem 0;"><img src="${q.imageData}" style="max-width:100%; max-height:200px; border-radius:8px; border:1px solid var(--border-color);" /></div>` : ''}
                             ${q.hint ? `<p style="font-size:0.85rem; color:var(--text-secondary);"><i class="fas fa-lightbulb" style="color:var(--warning);"></i> ${q.hint}</p>` : ''}
                             ${q.algoritm ? `<p style="font-size:0.85rem; background:var(--primary-light); padding:0.3rem 0.8rem; border-radius:8px;"><i class="fas fa-rocket" style="color:var(--primary);"></i> ${q.algoritm}</p>` : ''}
@@ -1754,14 +1767,12 @@ int main() {
                     });
                 } else {
                     const cerinta = item.querySelectorAll('textarea')[0]?.value || '';
-                    const algoritm = item.querySelectorAll('textarea')[1]?.value || '';
-                    const solutie = item.querySelectorAll('textarea')[2]?.value || '';
+                    const solutie = item.querySelectorAll('textarea')[1]?.value || '';
                     s3.push({ 
                         id: idx+1, 
                         tip: 'normal',
                         cerinta, 
                         hint, 
-                        algoritm, 
                         solutie, 
                         punctaj: parseInt(punctaj),
                         imageData: imageData
