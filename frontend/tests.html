@@ -1815,10 +1815,38 @@ function runCode() {
     }, 800);
 }
 
+async function saveExercitiuToServer(exercitiu) {
+    const token = localStorage.getItem('accessToken');
+    if (!token) {
+        return { success: false, error: 'Trebuie să fii autentificat pentru a salva exercițiul.' };
+    }
+
+    try {
+        const response = await fetch('/api/exercitii', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify(exercitiu)
+        });
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.detail || 'Eroare la salvarea exercițiului în baza de date.');
+        }
+
+        return { success: true, id: data.id || exercitiu.id };
+    } catch (error) {
+        console.error('Eroare la salvarea exercițiului în baza de date:', error);
+        return { success: false, error: error.message };
+    }
+}
+
 // ============================================================
 // PUBLICĂ EXERCIȚIU - CU BAREM ȘI VERIFICARE DUBLURI
 // ============================================================
-function publicaExercitiu() {
+async function publicaExercitiu() {
     if (rolUtilizator === 'guest') {
         showToast('⚠️ Trebuie să fii autentificat pentru a publica exerciții.');
         return;
@@ -1899,6 +1927,30 @@ function publicaExercitiu() {
         exercitiuNou.raspuns_corect = null;
     }
     
+    const savedToServer = await saveExercitiuToServer({
+        capitol: exercitiuNou.capitol,
+        subiect: exercitiuNou.subiect,
+        text: exercitiuNou.text,
+        tip: exercitiuNou.tip,
+        autor: exercitiuNou.autor,
+        dificultate: exercitiuNou.dificultate,
+        puncte: exercitiuNou.puncte,
+        subiectLabel: exercitiuNou.subiectLabel,
+        cerinte: exercitiuNou.cerinte,
+        sursa: exercitiuNou.sursa,
+        useAI: exercitiuNou.useAI,
+        barem: exercitiuNou.barem,
+        imageData: exercitiuNou.imageData,
+        optiuni: exercitiuNou.optiuni || [],
+        raspuns_corect: exercitiuNou.raspuns_corect ?? null
+    });
+
+    if (!savedToServer.success) {
+        showToast(savedToServer.error || '⚠️ Nu s-a putut salva exercițiul în baza de date.');
+        return;
+    }
+
+    exercitiuNou.id = savedToServer.id || exercitiuNou.id;
     exercitiiComunitate.push(exercitiuNou);
     localStorage.setItem('exercitiiComunitate', JSON.stringify(exercitiiComunitate));
     
