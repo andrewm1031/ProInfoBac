@@ -1608,11 +1608,13 @@ async function evaluateWithAI(answer, question) {
                 if (!combined) return [];
 
                 const labels = [...combined.matchAll(/\b([a-z]\)|[ivx]+\)|\d+\.)/g)].map(match => match[0]);
-                if (labels.length < 2) return [];
+                const fallbackLabels = [...combined.matchAll(/\b(a|b|c|d)\b/g)].map(match => match[0]);
+                const allLabels = [...new Set([...labels, ...fallbackLabels])];
+                if (allLabels.length < 2) return [];
 
                 const segments = [];
                 let lastIndex = 0;
-                labels.forEach((label) => {
+                allLabels.forEach((label) => {
                     const index = combined.indexOf(label, lastIndex);
                     if (index > -1) {
                         const segment = combined.slice(lastIndex, index).trim();
@@ -1645,6 +1647,8 @@ async function evaluateWithAI(answer, question) {
             const hasRecursion = cleanAnswer.includes('recurs') || cleanAnswer.includes('functie') || cleanAnswer.includes('function');
             const hasArithmetic = cleanAnswer.includes('%') || cleanAnswer.includes('==') || cleanAnswer.includes('!=') || cleanAnswer.includes('<=') || cleanAnswer.includes('>=') || cleanAnswer.includes('<') || cleanAnswer.includes('>') || cleanAnswer.includes('+') || cleanAnswer.includes('-') || cleanAnswer.includes('*') || cleanAnswer.includes('/');
             const hasStructure = hasInclude || hasMain || hasInput || hasOutput || hasLoop || hasCondition || hasRecursion;
+            const partMarkers = ['a)', 'b)', 'c)', 'd)', 'i)', 'ii)', 'iii)', 'iv)', '1.', '2.', '3.', '4.'];
+            const hasPartMarkers = partMarkers.some(marker => textContext.includes(marker));
 
             if (hasInclude) { score += 10; feedback.push('✅ Structura de bază C++ este prezentă'); }
             else feedback.push('⚠️ Nu apare structura de bază C++');
@@ -1671,19 +1675,20 @@ async function evaluateWithAI(answer, question) {
             if (hasArithmetic) { score += 8; feedback.push('✅ S-au folosit operații relevante pentru problemă'); }
             else feedback.push('⚠️ Lipsesc operații matematice sau de comparare');
 
-            if (isMultiPart) {
+            if (isMultiPart || hasPartMarkers) {
                 const answerWords = new Set(extractKeywords(cleanAnswer));
+                const partsToCheck = subparts.length >= 2 ? subparts : ['a)', 'b)'];
                 let coveredSubparts = 0;
-                subparts.forEach((part, index) => {
+                partsToCheck.forEach((part, index) => {
                     const partKeywords = extractKeywords(part);
                     const matches = partKeywords.filter(word => answerWords.has(word));
                     const covered = matches.length >= 1 || partKeywords.some(word => cleanAnswer.includes(word));
                     if (covered) coveredSubparts += 1;
                     feedback.push(`📌 Subpunct ${index + 1}: ${covered ? 'acoperit' : 'neacoperit'}`);
                 });
-                const subpartScore = Math.round((coveredSubparts / subparts.length) * 40);
+                const subpartScore = Math.round((coveredSubparts / partsToCheck.length) * 40);
                 score += subpartScore;
-                feedback.push(`✅ Acoperire subpuncte: ${coveredSubparts}/${subparts.length} (${Math.round((coveredSubparts / subparts.length) * 100)}%)`);
+                feedback.push(`✅ Acoperire subpuncte: ${coveredSubparts}/${partsToCheck.length} (${Math.round((coveredSubparts / partsToCheck.length) * 100)}%)`);
             } else {
                 const hasRelevantContext = /suma|produs|cmmdc|cmmmc|prim|par|impar|vector|tablou|matrice|sir|șir|graf|nod|muchie|arbore|ciclu|fibonacci|factorial|palindrom|invers|divizor|media|maxim|minim|permutari|aranjamente|combinari|submultimi|regine|secventa|element/.test(textContext);
                 if (hasRelevantContext) {
@@ -1700,7 +1705,7 @@ async function evaluateWithAI(answer, question) {
             }
 
             const percentage = Math.min(100, score);
-            isCorrect = percentage >= (isMultiPart ? 70 : 75);
+            isCorrect = percentage >= ((isMultiPart || hasPartMarkers) ? 70 : 75);
 
             let feedbackText = isCorrect ?
                 '✅ AI: Soluția pare corectă și bine structurată!\n' :
@@ -1720,7 +1725,7 @@ async function evaluateWithAI(answer, question) {
                 feedback: feedbackText,
                 score: Math.round(percentage),
                 details: feedback,
-                isRelevant: isMultiPart ? true : /suma|produs|cmmdc|cmmmc|prim|par|impar|vector|tablou|matrice|sir|șir|graf|nod|muchie|arbore|ciclu|fibonacci|factorial|palindrom|invers|divizor|media|maxim|minim|permutari|aranjamente|combinari|submultimi|regine|secventa|element/.test(textContext)
+                isRelevant: (isMultiPart || hasPartMarkers) ? true : /suma|produs|cmmdc|cmmmc|prim|par|impar|vector|tablou|matrice|sir|șir|graf|nod|muchie|arbore|ciclu|fibonacci|factorial|palindrom|invers|divizor|media|maxim|minim|permutari|aranjamente|combinari|submultimi|regine|secventa|element/.test(textContext)
             });
         }, 800);
     });
