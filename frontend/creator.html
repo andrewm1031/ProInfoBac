@@ -819,7 +819,7 @@
 
             <!-- SUBIECTUL III - PROGRAMARE C++ -->
             <div class="card">
-                <div class="card-title"><i class="fas fa-laptop-code" style="color:var(--danger);"></i> Subiectul III - Programare C++ (2 probleme)</div>
+                <div class="card-title"><i class="fas fa-laptop-code" style="color:var(--danger);"></i> Subiectul III - Programare C++ (3 probleme)</div>
                 <div id="s3-container"></div>
                 <button class="btn btn-primary" onclick="adaugaExercitiuS3()">
                     <i class="fas fa-plus"></i> Adaugă problemă S3
@@ -1317,9 +1317,11 @@
             const container = document.getElementById('s3-container');
             const idx = container.children.length + 1;
             const counter = idCounterS3++;
+            const isThird = idx === 3;
             const div = document.createElement('div');
             div.className = 'exercitiu-item';
             div.id = 's3-' + counter;
+            div.dataset.tip = isThird ? 'subpuncte' : 'normal';
             div.innerHTML = `
                 <div class="exercitiu-header">
                     <span class="nr">#${idx}</span>
@@ -1328,8 +1330,8 @@
                     </button>
                 </div>
                 <div class="form-group">
-                    <label><i class="fas fa-question-circle"></i> Cerința problemei</label>
-                    <textarea class="form-control" placeholder="Scrie cerința problemei...">Scrieți un program C/C++ care citește un număr n și afișează toți divizorii săi.</textarea>
+                    <label><i class="fas fa-question-circle"></i> ${isThird ? 'Cerința exercițiului 3' : 'Cerința problemei'}</label>
+                    <textarea class="form-control" placeholder="Scrie cerința problemei...">${isThird ? 'Scrieți un program C/C++ care rezolvă problema și răspundeți la punctul a și punctul b.' : 'Scrieți un program C/C++ care citește un număr n și afișează toți divizorii săi.'}</textarea>
                 </div>
                 <div class="form-group">
                     <label><i class="fas fa-image"></i> Imagine (opțional)</label>
@@ -1346,8 +1348,29 @@
                 </div>
                 <div class="form-group">
                     <label><i class="fas fa-lightbulb" style="color:var(--warning);"></i> Hint</label>
-                    <input class="form-control" placeholder="Hint pentru elev..." value="Parcurge numerele de la 1 la n/2." />
+                    <input class="form-control" placeholder="Hint pentru elev..." value="${isThird ? 'Analizează cerința și completează mai întâi punctul a, apoi programul C++ pentru punctul b.' : 'Parcurge numerele de la 1 la n/2.'}" />
                 </div>
+                ${isThird ? `
+                <div class="form-group">
+                    <label><i class="fas fa-rocket" style="color:var(--primary);"></i> Punctul a. De ce este algoritmul eficient?</label>
+                    <textarea class="form-control" placeholder="Scrie explicația pentru punctul a...">Algoritmul este eficient deoarece...</textarea>
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-check-circle" style="color:var(--success);"></i> Punctul b. Program C++</label>
+                    <textarea class="form-control" style="font-family:'JetBrains Mono',monospace;" placeholder="Scrie soluția completă...">#include &lt;iostream&gt;
+using namespace std;
+
+int main() {
+    int n;
+    cin >> n;
+    for(int i=1; i<=n/2; i++) {
+        if(n % i == 0) cout << i << " ";
+    }
+    cout << n;
+    return 0;
+}</textarea>
+                </div>
+                ` : `
                 <div class="form-group">
                     <label><i class="fas fa-rocket" style="color:var(--primary);"></i> Algoritm eficient</label>
                     <textarea class="form-control" placeholder="Explică de ce algoritmul este eficient...">Algoritmul este eficient deoarece...</textarea>
@@ -1367,9 +1390,10 @@ int main() {
     return 0;
 }</textarea>
                 </div>
+                `}
                 <div class="form-group">
                     <label><i class="fas fa-info-circle"></i> Punctaj</label>
-                    <input class="form-control" type="number" value="15" style="width:100px;" />
+                    <input class="form-control" type="number" value="${isThird ? '20' : '15'}" style="width:100px;" />
                 </div>
             `;
             container.appendChild(div);
@@ -1556,18 +1580,36 @@ int main() {
             `;
             
             varianta.s3.forEach((q, idx) => {
-                html += `
-                    <div style="background:var(--bg-card); padding:0.8rem; border-radius:8px; margin-bottom:0.8rem; border:1px solid var(--border-color);">
-                        <p><strong>${idx+1}.</strong> ${q.cerinta}</p>
-                        ${q.imageData ? `<div style="margin:0.5rem 0;"><img src="${q.imageData}" style="max-width:100%; max-height:200px; border-radius:8px; border:1px solid var(--border-color);" /></div>` : ''}
-                        ${q.hint ? `<p style="font-size:0.85rem; color:var(--text-secondary);"><i class="fas fa-lightbulb" style="color:var(--warning);"></i> ${q.hint}</p>` : ''}
-                        ${q.algoritm ? `<p style="font-size:0.85rem; background:var(--primary-light); padding:0.3rem 0.8rem; border-radius:8px;"><i class="fas fa-rocket" style="color:var(--primary);"></i> ${q.algoritm}</p>` : ''}
-                        <div class="form-group" style="margin-top:0.5rem;">
-                            <label><i class="fas fa-code"></i> Scrie codul C++</label>
-                            <textarea class="form-control" id="s3_elev_${idx}" rows="6" style="font-family:'JetBrains Mono',monospace;" placeholder="Scrie aici codul..."></textarea>
+                if (q.tip === 'subpuncte') {
+                    html += `
+                        <div style="background:var(--bg-card); padding:0.8rem; border-radius:8px; margin-bottom:0.8rem; border:1px solid var(--border-color);">
+                            <p><strong>${idx+1}.</strong> ${q.cerinta}</p>
+                            ${q.imageData ? `<div style="margin:0.5rem 0;"><img src="${q.imageData}" style="max-width:100%; max-height:200px; border-radius:8px; border:1px solid var(--border-color);" /></div>` : ''}
+                            ${q.hint ? `<p style="font-size:0.85rem; color:var(--text-secondary);"><i class="fas fa-lightbulb" style="color:var(--warning);"></i> ${q.hint}</p>` : ''}
+                            <div class="form-group" style="margin-top:0.5rem;">
+                                <label><i class="fas fa-rocket"></i> a. De ce este algoritmul eficient?</label>
+                                <textarea class="form-control" id="s3_a_elev_${idx}" rows="4" placeholder="Scrie aici explicația pentru punctul a..."></textarea>
+                            </div>
+                            <div class="form-group" style="margin-top:0.5rem;">
+                                <label><i class="fas fa-code"></i> b. Program C++</label>
+                                <textarea class="form-control" id="s3_b_elev_${idx}" rows="6" style="font-family:'JetBrains Mono',monospace;" placeholder="Scrie aici programul C++..."></textarea>
+                            </div>
                         </div>
-                    </div>
-                `;
+                    `;
+                } else {
+                    html += `
+                        <div style="background:var(--bg-card); padding:0.8rem; border-radius:8px; margin-bottom:0.8rem; border:1px solid var(--border-color);">
+                            <p><strong>${idx+1}.</strong> ${q.cerinta}</p>
+                            ${q.imageData ? `<div style="margin:0.5rem 0;"><img src="${q.imageData}" style="max-width:100%; max-height:200px; border-radius:8px; border:1px solid var(--border-color);" /></div>` : ''}
+                            ${q.hint ? `<p style="font-size:0.85rem; color:var(--text-secondary);"><i class="fas fa-lightbulb" style="color:var(--warning);"></i> ${q.hint}</p>` : ''}
+                            ${q.algoritm ? `<p style="font-size:0.85rem; background:var(--primary-light); padding:0.3rem 0.8rem; border-radius:8px;"><i class="fas fa-rocket" style="color:var(--primary);"></i> ${q.algoritm}</p>` : ''}
+                            <div class="form-group" style="margin-top:0.5rem;">
+                                <label><i class="fas fa-code"></i> Scrie codul C++</label>
+                                <textarea class="form-control" id="s3_elev_${idx}" rows="6" style="font-family:'JetBrains Mono',monospace;" placeholder="Scrie aici codul..."></textarea>
+                            </div>
+                        </div>
+                    `;
+                }
             });
             
             html += `</div>`;
@@ -1601,6 +1643,11 @@ int main() {
             });
             
             const s3Raspunsuri = variantaCurentaElev.s3.map((q, idx) => {
+                if (q.tip === 'subpuncte') {
+                    const a = document.getElementById(`s3_a_elev_${idx}`)?.value || '';
+                    const b = document.getElementById(`s3_b_elev_${idx}`)?.value || '';
+                    return `a) ${a}\n\nb) ${b}`;
+                }
                 const text = document.getElementById(`s3_elev_${idx}`)?.value || '';
                 return text;
             });
@@ -1690,22 +1737,40 @@ int main() {
             const s3Items = document.querySelectorAll('#s3-container .exercitiu-item');
             const s3 = [];
             s3Items.forEach((item, idx) => {
-                const cerinta = item.querySelectorAll('textarea')[0]?.value || '';
+                const isSubpuncte = item.dataset.tip === 'subpuncte';
                 const hint = item.querySelector('.form-group input')?.value || '';
-                const algoritm = item.querySelectorAll('textarea')[1]?.value || '';
-                const solutie = item.querySelectorAll('textarea')[2]?.value || '';
                 const punctaj = item.querySelector('input[type="number"]')?.value || '15';
                 const preview = item.querySelector('.preview img');
                 const imageData = preview ? preview.src : null;
-                s3.push({ 
-                    id: idx+1, 
-                    cerinta, 
-                    hint, 
-                    algoritm, 
-                    solutie, 
-                    punctaj: parseInt(punctaj),
-                    imageData: imageData
-                });
+                if (isSubpuncte) {
+                    const cerinta = item.querySelectorAll('textarea')[0]?.value || '';
+                    const punctA = item.querySelectorAll('textarea')[1]?.value || '';
+                    const punctB = item.querySelectorAll('textarea')[2]?.value || '';
+                    s3.push({
+                        id: idx+1,
+                        tip: 'subpuncte',
+                        cerinta,
+                        hint,
+                        punctA,
+                        punctB,
+                        punctaj: parseInt(punctaj),
+                        imageData: imageData
+                    });
+                } else {
+                    const cerinta = item.querySelectorAll('textarea')[0]?.value || '';
+                    const algoritm = item.querySelectorAll('textarea')[1]?.value || '';
+                    const solutie = item.querySelectorAll('textarea')[2]?.value || '';
+                    s3.push({ 
+                        id: idx+1, 
+                        tip: 'normal',
+                        cerinta, 
+                        hint, 
+                        algoritm, 
+                        solutie, 
+                        punctaj: parseInt(punctaj),
+                        imageData: imageData
+                    });
+                }
             });
             
             const codAcces = Math.random().toString(36).substring(2, 8).toUpperCase();
