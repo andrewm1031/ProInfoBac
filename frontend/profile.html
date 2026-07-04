@@ -399,7 +399,7 @@
         // ============================================================
         // SET PROFILE UI
         // ============================================================
-        function setProfileUI(isLoggedIn, user) {
+        function setProfileUI(isLoggedIn) {
             const loginBtn = document.getElementById('login-btn');
             const logoutBtn = document.getElementById('logout-btn');
             const profileStatus = document.getElementById('profile-status');
@@ -430,10 +430,28 @@
         // EXTRACT USERNAME FROM EMAIL
         // ============================================================
         function extractUsername(email) {
-            if (!email) return '-';
-            // Elimină @domeniu.com
-            const username = email.split('@')[0];
-            return username;
+            if (!email || email === '-') return 'Utilizator';
+            return email.split('@')[0];
+        }
+
+        // ============================================================
+        // FORMAT DATE
+        // ============================================================
+        function formatDate(dateString) {
+            if (!dateString) return 'Necunoscută';
+            
+            try {
+                const date = new Date(dateString);
+                if (isNaN(date.getTime())) return 'Necunoscută';
+                
+                return date.toLocaleDateString('ro-RO', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric'
+                });
+            } catch (e) {
+                return 'Necunoscută';
+            }
         }
 
         // ============================================================
@@ -448,7 +466,7 @@
                     email: '-',
                     role: 'guest',
                     isLoggedIn: false,
-                    createdAt: '-',
+                    createdAt: 'Necunoscută',
                     username: 'guest'
                 };
             }
@@ -467,19 +485,20 @@
                 }
 
                 const data = await response.json();
+                console.log('Date utilizator:', data); // Debug: vezi ce returnează serverul
+                
                 const email = data.email || '-';
                 const username = extractUsername(email);
                 
+                // Încearcă mai multe nume de câmp pentru data creării
+                const createdAt = data.createdAt || data.created_at || data.registeredAt || data.registered_at || data.creationDate || data.date;
+                
                 return {
-                    name: data.name || username || 'Utilizator',
+                    name: data.name || data.fullName || data.full_name || username || 'Utilizator',
                     email: email,
-                    role: data.role || 'student',
+                    role: data.role || data.rol || 'student',
                     isLoggedIn: true,
-                    createdAt: data.createdAt ? new Date(data.createdAt).toLocaleDateString('ro-RO', {
-                        day: '2-digit',
-                        month: '2-digit',
-                        year: 'numeric'
-                    }) : '-',
+                    createdAt: formatDate(createdAt),
                     username: username
                 };
             } catch (error) {
@@ -489,7 +508,7 @@
                     email: '-',
                     role: 'guest',
                     isLoggedIn: false,
-                    createdAt: '-',
+                    createdAt: 'Necunoscută',
                     username: 'guest'
                 };
             }
@@ -514,15 +533,16 @@
                 'guest': '👤 Guest'
             };
             
-            // Adaugă badge pentru rol
             const roleText = roleLabels[user.role] || user.role;
+            const roleDisplay = user.role === 'teacher' ? 'Profesor' : user.role === 'student' ? 'Elev' : 'Guest';
+            
             roleElement.innerHTML = `
                 ${roleText}
-                <span class="role-badge ${user.role}">${user.role === 'teacher' ? 'Profesor' : user.role === 'student' ? 'Elev' : 'Guest'}</span>
+                <span class="role-badge ${user.role}">${roleDisplay}</span>
             `;
             
             // Setează UI-ul în funcție de autentificare
-            setProfileUI(user.isLoggedIn, user);
+            setProfileUI(user.isLoggedIn);
         }
 
         // ============================================================
