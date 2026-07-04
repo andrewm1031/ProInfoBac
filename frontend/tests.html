@@ -1406,7 +1406,7 @@ function displayTestList() {
                     ).join('')}
                 </div>
             </div>
-            <p style="font-size:0.9rem;">${q.text.substring(0, 120)}${q.text.length > 120 ? '...' : ''}</p>
+            <p style="font-size:0.9rem; white-space:pre-wrap;">${q.text.substring(0, 120)}${q.text.length > 120 ? '...' : ''}</p>
             ${hasValidImage(q.imageData) ? `<div style="margin-top:0.3rem;"><img src="${q.imageData}" style="max-height:80px; border-radius:4px; border:1px solid var(--border-color);" /></div>` : ''}
         </div>
     `).join('');
@@ -1490,7 +1490,9 @@ function loadQuestion(index) {
         `<div class="diff-dot ${i < (q.dificultate || 3) ? 'filled' : ''}"></div>`
     ).join('');
     
-    document.getElementById('q-text').textContent = q.text;
+    const qTextEl = document.getElementById('q-text');
+    qTextEl.textContent = q.text;
+    qTextEl.style.whiteSpace = 'pre-wrap';
     document.getElementById('q-subtitle').textContent = q.subtitle || '';
     
     // Afișează imaginea DOAR dacă există și nu este invalidă
@@ -1587,85 +1589,96 @@ function nextQuestion() {
 async function evaluateWithAI(answer, question) {
     return new Promise((resolve) => {
         setTimeout(() => {
-            const cleanAnswer = answer.trim().toLowerCase();
+            const cleanAnswer = (answer || '').trim().toLowerCase();
+            const cleanQuestion = (question?.text || '').toLowerCase();
+            const cleanBarem = (question?.barem || '').toLowerCase();
+            const textContext = `${cleanQuestion} ${cleanBarem}`;
             let score = 0;
             let feedback = [];
             let isCorrect = false;
-            
+
+            const hasInclude = cleanAnswer.includes('#include') || cleanAnswer.includes('iostream') || cleanAnswer.includes('bits/stdc++');
             const hasMain = cleanAnswer.includes('main');
             const hasReturn = cleanAnswer.includes('return');
-            const hasInclude = cleanAnswer.includes('#include');
-            const hasInput = cleanAnswer.includes('cin') || cleanAnswer.includes('scanf') || cleanAnswer.includes('fgets');
-            const hasOutput = cleanAnswer.includes('cout') || cleanAnswer.includes('printf');
-            const hasLoop = cleanAnswer.includes('for') || cleanAnswer.includes('while') || cleanAnswer.includes('do');
+            const hasInput = cleanAnswer.includes('cin') || cleanAnswer.includes('scanf') || cleanAnswer.includes('fgets') || cleanAnswer.includes('input') || cleanAnswer.includes('citeste');
+            const hasOutput = cleanAnswer.includes('cout') || cleanAnswer.includes('printf') || cleanAnswer.includes('print') || cleanAnswer.includes('afis') || cleanAnswer.includes('afiș');
+            const hasLoop = cleanAnswer.includes('for') || cleanAnswer.includes('while') || cleanAnswer.includes('do') || cleanAnswer.includes('range');
             const hasCondition = cleanAnswer.includes('if') || cleanAnswer.includes('else') || cleanAnswer.includes('switch');
-            
-            const relevantWords = ['suma', 'produs', 'cmmdc', 'prim', 'par', 'impar', 'vector', 'șir', 'matrice', 
-                                   'fibonacci', 'factorial', 'palindrom', 'invers', 'divizor', 'cifre', 'media',
-                                   'graf', 'nod', 'muchie', 'conex', 'ciclu', 'arbore', 'adiacenta', 'backtracking',
-                                   'permutari', 'aranjamente', 'combinari', 'submultimi', 'regine', 'laborator'];
-            
-            const hasRelevant = relevantWords.some(word => cleanAnswer.includes(word));
-            
-            if (hasInclude) score += 1;
-            if (hasMain) score += 1;
-            if (hasReturn) score += 1;
-            if (hasInput) score += 1;
-            if (hasOutput) score += 1;
-            if (hasLoop) score += 1;
-            if (hasCondition) score += 1;
-            if (hasRelevant) score += 2;
-            
-            if (hasInclude) feedback.push('✅ Header-e incluse corect');
-            else feedback.push('❌ Lipsește #include');
-            
-            if (hasMain) feedback.push('✅ Funcția main() este prezentă');
-            else feedback.push('❌ Lipsește funcția main()');
-            
-            if (hasReturn) feedback.push('✅ return 0 este prezent');
+            const hasRecursion = cleanAnswer.includes('recurs') || cleanAnswer.includes('functie') || cleanAnswer.includes('function');
+            const hasArithmetic = cleanAnswer.includes('%') || cleanAnswer.includes('==') || cleanAnswer.includes('!=') || cleanAnswer.includes('<=') || cleanAnswer.includes('>=') || cleanAnswer.includes('<') || cleanAnswer.includes('>') || cleanAnswer.includes('+') || cleanAnswer.includes('-') || cleanAnswer.includes('*') || cleanAnswer.includes('/');
+            const hasStructure = hasInclude || hasMain || hasInput || hasOutput || hasLoop || hasCondition || hasRecursion;
+
+            const keywordCandidates = [
+                'suma', 'sum', 'produs', 'prod', 'cmmdc', 'cmmmc', 'prim', 'par', 'impar', 'vector', 'tablou', 'matrice', 'sir', 'șir', 'cifre',
+                'fibonacci', 'factorial', 'palindrom', 'invers', 'divizor', 'media', 'maxim', 'minim', 'graf', 'nod', 'muchie', 'conex',
+                'ciclu', 'arbore', 'adiacenta', 'backtracking', 'permutari', 'aranjamente', 'combinari', 'submultimi', 'regine', 'secventa', 'element'
+            ];
+            const keywordMatches = keywordCandidates.filter(word => cleanAnswer.includes(word) || textContext.includes(word)).length;
+            const relevantWords = keywordCandidates.filter(word => textContext.includes(word));
+            const relevantMatch = relevantWords.filter(word => cleanAnswer.includes(word)).length;
+
+            if (hasInclude) { score += 10; feedback.push('✅ Structura de bază C++ este prezentă'); }
+            else feedback.push('⚠️ Nu apare structura de bază C++');
+
+            if (hasMain) { score += 12; feedback.push('✅ Funcția main() este prezentă'); }
+            else feedback.push('⚠️ Lipsește funcția main()');
+
+            if (hasReturn) { score += 8; feedback.push('✅ Instrucțiunea de încheiere este prezentă'); }
             else feedback.push('⚠️ return 0 lipsește');
-            
-            if (hasInput) feedback.push('✅ Citirea datelor este implementată');
+
+            if (hasInput) { score += 12; feedback.push('✅ Citirea datelor este implementată'); }
             else feedback.push('⚠️ Nu se citește input-ul necesar');
-            
-            if (hasOutput) feedback.push('✅ Afișarea rezultatului este implementată');
+
+            if (hasOutput) { score += 12; feedback.push('✅ Afișarea rezultatului este implementată'); }
             else feedback.push('⚠️ Nu se afișează rezultatul');
-            
-            if (hasLoop) feedback.push('✅ Structuri repetitive utilizate corect');
-            else feedback.push('⚠️ Nu se folosesc structuri repetitive');
-            
-            if (hasRelevant) feedback.push('✅ Codul conține elemente relevante pentru cerință');
-            else feedback.push('⚠️ Codul pare generic, nu este specific cerinței');
-            
-            const maxScore = 10;
-            const percentage = (score / maxScore) * 100;
-            isCorrect = percentage >= 50;
-            
-            let feedbackText = isCorrect ? 
-                '✅ AI: Soluția pare corectă!\n' : 
-                '⚠️ AI: Soluția are nevoie de îmbunătățiri:\n';
-            
-            feedbackText += feedback.join('\n');
-            feedbackText += `\n\n📊 Scor AI: ${Math.round(percentage)}% (${score}/${maxScore})`;
-            
-            if (isCorrect) {
-                feedbackText += '\n✅ AI confirmă: codul este corect structural!';
+
+            if (hasLoop) { score += 12; feedback.push('✅ S-a folosit o structură repetitivă'); }
+            else if (hasRecursion) { score += 10; feedback.push('✅ S-a folosit o soluție recursivă sau funcțională'); }
+            else feedback.push('⚠️ Lipsesc structuri repetitive sau o variantă logică clară');
+
+            if (hasCondition) { score += 10; feedback.push('✅ Există logică condițională'); }
+            else feedback.push('⚠️ Lipsesc condiții sau decizii');
+
+            if (hasArithmetic) { score += 8; feedback.push('✅ S-au folosit operații relevante pentru problemă'); }
+            else feedback.push('⚠️ Lipsesc operații matematice sau de comparare');
+
+            if (relevantMatch > 0) {
+                score += Math.min(16, relevantMatch * 4);
+                feedback.push(`✅ Codul folosește termeni relevanți pentru cerință (${relevantMatch})`);
+            } else if (keywordMatches > 0) {
+                score += 6;
+                feedback.push('✅ Codul are o abordare logică apropiată de cerință');
             } else {
-                feedbackText += '\n📝 Recomandări: ';
-                const missing = feedback.filter(f => f.includes('lipsește') || f.includes('lipsă'));
-                if (missing.length > 0) {
-                    feedbackText += missing.map(f => f.replace('❌ ', '').replace('⚠️ ', '')).join(', ');
-                } else {
-                    feedbackText += 'Adaugă elementele cheie pentru o soluție completă.';
-                }
+                feedback.push('⚠️ Codul este prea generic față de cerință');
             }
-            
+
+            if (hasStructure && (hasLoop || hasCondition || hasRecursion)) {
+                score += 6;
+                feedback.push('✅ Abordarea este structurată și coerentă');
+            }
+
+            const percentage = Math.min(100, score);
+            isCorrect = percentage >= 75;
+
+            let feedbackText = isCorrect ?
+                '✅ AI: Soluția pare corectă și bine structurată!\n' :
+                '⚠️ AI: Soluția are nevoie de îmbunătățiri:\n';
+
+            feedbackText += feedback.join('\n');
+            feedbackText += `\n\n📊 Scor AI: ${Math.round(percentage)}% (${Math.round(percentage)}/100)`;
+
+            if (isCorrect) {
+                feedbackText += '\n✅ AI confirmă: soluția are elementele cheie și o logică coerentă pentru cerință.';
+            } else {
+                feedbackText += '\n📝 Recomandări: adaugă elementele de bază (citire, afișare, logică condițională/repetitivă) și folosește termeni specifici cerinței.';
+            }
+
             resolve({
                 isCorrect: isCorrect,
                 feedback: feedbackText,
                 score: Math.round(percentage),
                 details: feedback,
-                isRelevant: hasRelevant
+                isRelevant: relevantMatch > 0
             });
         }, 800);
     });
@@ -1731,6 +1744,7 @@ async function submitAnswer() {
     const rezolvareText = document.getElementById('rezolvare-corecta-text');
     if (q.barem) {
         rezolvareText.textContent = q.barem;
+        rezolvareText.style.whiteSpace = 'pre-wrap';
         rezolvareBox.classList.add('visible');
     } else {
         rezolvareText.textContent = 'Nu există o rezolvare standard pentru acest exercițiu. Verifică feedback-ul AI pentru îndrumări.';
