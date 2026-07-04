@@ -874,9 +874,9 @@
                     <label><i class="fas fa-layer-group"></i> Tip exerciții</label>
                     <select class="form-control" id="type-select">
                         <option value="toate">Toate (S1+S2+S3)</option>
-                        <option value="s1">Subiectul I (grilă)</option>
-                        <option value="s2">Subiectul II (pseudocod)</option>
-                        <option value="s3">Subiectul III (programare)</option>
+                        <option value="s1">Subiectul I</option>
+                        <option value="s2">Subiectul II</option>
+                        <option value="s3">Subiectul III</option>
                     </select>
                 </div>
             </div>
@@ -1011,9 +1011,9 @@
             <div class="form-group">
                 <label><i class="fas fa-layer-group"></i> Subiect</label>
                 <select class="form-control" id="nou-subiect" onchange="toggleOptiuni()">
-                    <option value="s1">Subiectul I - Grilă</option>
-                    <option value="s2">Subiectul II - Pseudocod</option>
-                    <option value="s3">Subiectul III - Programare C++</option>
+                    <option value="s1">Subiectul I</option>
+                    <option value="s2">Subiectul II</option>
+                    <option value="s3">Subiectul III</option>
                 </select>
             </div>
 
@@ -1042,7 +1042,7 @@
 
             <div id="nou-optiuni-container">
                 <div class="form-group">
-                    <label><i class="fas fa-list-ul"></i> Opțiuni (doar pentru Subiectul I - Grilă)</label>
+                    <label><i class="fas fa-list-ul"></i> Opțiuni (doar pentru Subiectul I)</label>
                     <div class="optiuni-grid">
                         <div class="optiune-item"><span>A)</span> <input type="text" id="nou-optiune-0" placeholder="Opțiunea A" /></div>
                         <div class="optiune-item"><span>B)</span> <input type="text" id="nou-optiune-1" placeholder="Opțiunea B" /></div>
@@ -1494,7 +1494,7 @@ function loadQuestion(index) {
     badge.textContent = q.subiect.toUpperCase();
     badge.className = `badge badge-${q.subiect}`;
     
-    document.getElementById('q-subiect-label').textContent = q.subiectLabel || `Subiectul ${q.subiect.toUpperCase()}`;
+    document.getElementById('q-subiect-label').textContent = `Subiectul ${q.subiect.toUpperCase()}`;
     
     const creatorBadge = document.getElementById('q-creator-badge');
     creatorBadge.style.display = 'inline-block';
@@ -1984,7 +1984,7 @@ async function publicaExercitiu() {
         autor: autor,
         dificultate: 3,
         puncte: subiect === 's1' ? 4 : (subiect === 's2' ? 10 : 15),
-        subiectLabel: subiect === 's1' ? 'Subiectul I (20p)' : (subiect === 's2' ? 'Subiectul II (40p)' : 'Subiectul III (30p)'),
+        subiectLabel: subiect === 's1' ? 'Subiectul I' : (subiect === 's2' ? 'Subiectul II' : 'Subiectul III'),
         cerinte: subiect === 's1' ? 'Alege varianta corectă.' : (subiect === 's2' ? 'Scrie algoritmul în pseudocod sau explică execuția.' : 'Program C/C++: citire, prelucrare, afișare.'),
         sursa: 'comunitate',
         useAI: subiect === 's1', // AI doar pentru grilă
@@ -2199,7 +2199,7 @@ function incarcaBiblioteca() {
     
     let html = '';
     exercitiiMele.forEach((ex, idx) => {
-        const subiectNume = ex.subiect === 's1' ? 'Subiectul I - Grilă' : (ex.subiect === 's2' ? 'Subiectul II - Pseudocod' : 'Subiectul III - Programare');
+        const subiectNume = ex.subiect === 's1' ? 'Subiectul I' : (ex.subiect === 's2' ? 'Subiectul II' : 'Subiectul III');
         const capitolDisplay = capitolNume[ex.capitol] || ex.capitol || 'Necunoscut';
         
         const imageHtml = hasValidImage(ex.imageData)
