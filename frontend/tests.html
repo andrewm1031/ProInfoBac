@@ -1121,6 +1121,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     migreazaExercitiiVechi();
     
     await incarcaRolUtilizator();
+    await incarcaExercitiiComunitateDinServer();
     incarcaExercitiiComunitate();
     incarcaBiblioteca();
     
@@ -1296,6 +1297,31 @@ function incarcaExercitiiComunitate() {
     allExercitii = [...exercitiiComunitate];
     document.getElementById('ex-count').textContent = allExercitii.length;
     return allExercitii;
+}
+
+async function incarcaExercitiiComunitateDinServer() {
+    const token = localStorage.getItem('accessToken');
+    try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
+        const response = await fetch('/api/exercitii', { headers });
+        if (!response.ok) {
+            throw new Error('Eroare la încărcarea exercițiilor din server');
+        }
+
+        const data = await response.json();
+        const lista = data.exercitii || data || [];
+        if (Array.isArray(lista)) {
+            allExercitii = lista;
+            localStorage.setItem('exercitiiComunitate', JSON.stringify(allExercitii));
+            document.getElementById('ex-count').textContent = allExercitii.length;
+            return true;
+        }
+    } catch (e) {
+        console.warn('⚠️ Nu am putut reîncărca exercițiile din server:', e);
+    }
+    return false;
 }
 
 // Încearcă să încarce exercițiile de pe server; returnează true dacă s-au încărcat
@@ -2216,21 +2242,42 @@ function incarcaBiblioteca() {
 // ============================================================
 // STERGE EXERCIȚIU DIN BIBLIOTECA MEA
 // ============================================================
-function stergeExercitiuMeu(id) {
+async function stergeExercitiuMeu(id) {
     if (!confirm('Sigur dorești să ștergi acest exercițiu?')) return;
-    
-    let exercitiiComunitate = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
-    const index = exercitiiComunitate.findIndex(ex => ex.id === id);
-    
-    if (index !== -1) {
-        exercitiiComunitate.splice(index, 1);
-        localStorage.setItem('exercitiiComunitate', JSON.stringify(exercitiiComunitate));
+
+    const token = localStorage.getItem('accessToken');
+    if (!token) {
+        showToast('⚠️ Trebuie să fii autentificat pentru a șterge exercițiul.');
+        return;
     }
-    
-    allExercitii = incarcaExercitiiComunitate();
-    document.getElementById('ex-count').textContent = allExercitii.length;
-    incarcaBiblioteca();
-    showToast('🗑️ Exercițiul a fost șters!');
+
+    try {
+        const response = await fetch(`/api/exercitii/${id}`, {
+            method: 'DELETE',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            }
+        });
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.detail || 'Eroare la ștergerea exercițiului din baza de date.');
+        }
+
+        let exercitiiComunitate = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
+        exercitiiComunitate = exercitiiComunitate.filter(ex => String(ex.id) !== String(id));
+        localStorage.setItem('exercitiiComunitate', JSON.stringify(exercitiiComunitate));
+
+        await incarcaExercitiiComunitateDinServer();
+        allExercitii = incarcaExercitiiComunitate();
+        document.getElementById('ex-count').textContent = allExercitii.length;
+        incarcaBiblioteca();
+        showToast('🗑️ Exercițiul a fost șters din baza de date!');
+    } catch (error) {
+        console.error('Eroare la ștergerea exercițiului:', error);
+        showToast(error.message || '⚠️ Nu s-a putut șterge exercițiul.');
+    }
 }
 
 // ============================================================
