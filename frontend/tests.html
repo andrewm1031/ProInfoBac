@@ -185,6 +185,13 @@
         }
         
         /* ===== SEARCH RESULTS DROPDOWN ===== */
+        .search-wrapper {
+            position: relative;
+            flex: 1;
+            max-width: 400px;
+            min-width: 200px;
+        }
+        
         .search-results {
             position: absolute;
             top: calc(100% + 5px);
@@ -220,6 +227,9 @@
             font-weight: 600;
             font-size: 0.9rem;
             color: var(--text-primary);
+            white-space: normal;
+            word-wrap: break-word;
+            line-height: 1.4;
         }
         .search-results .result-item .result-preview {
             font-size: 0.8rem;
@@ -227,12 +237,15 @@
             display: -webkit-box;
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
+            line-clamp: 2;
             overflow: hidden;
+            line-height: 1.4;
+            margin-top: 0.2rem;
         }
         .search-results .result-item .result-meta {
             display: flex;
             gap: 0.5rem;
-            margin-top: 0.2rem;
+            margin-top: 0.4rem;
             font-size: 0.65rem;
             flex-wrap: wrap;
         }
@@ -249,11 +262,19 @@
             margin-bottom: 0.5rem;
             display: block;
         }
-        .search-wrapper {
-            position: relative;
-            flex: 1;
-            max-width: 400px;
-            min-width: 200px;
+        .search-results .no-results strong {
+            color: var(--text-primary);
+        }
+        
+        /* ===== HIGHLIGHT SEARCH ===== */
+        .highlight-match {
+            background: rgba(67, 97, 238, 0.2);
+            padding: 0 2px;
+            border-radius: 2px;
+            font-weight: 600;
+        }
+        [data-theme="dark"] .highlight-match {
+            background: rgba(108, 140, 255, 0.3);
         }
         
         /* ===== ROLE BADGE ===== */
@@ -674,7 +695,7 @@
             margin-bottom: 0.5rem;
         }
         
-        /* ===== IMAGE CONTAINER - ascuns complet dacă nu există imagine ===== */
+        /* ===== IMAGE CONTAINER ===== */
         .image-container {
             margin: 0.5rem 0;
         }
@@ -744,7 +765,7 @@
         .feedback-box.wrong { border-color: var(--danger); background: rgba(231, 76, 60, 0.1); color: var(--danger); }
         .feedback-box.info { border-color: var(--primary); background: rgba(67, 97, 238, 0.1); color: var(--primary); }
         
-        /* ===== REZOLVARE CORECTĂ - FORMATAT ===== */
+        /* ===== REZOLVARE CORECTĂ ===== */
         .rezolvare-corecta-box {
             padding: 0.8rem 1rem;
             border-radius: 8px;
@@ -836,6 +857,9 @@
             font-weight: 600;
             margin-left: 0.5rem;
         }
+        .ai-eval-badge.hidden-ai {
+            display: none !important;
+        }
         
         /* ===== EMPTY STATE ===== */
         .empty-state {
@@ -892,6 +916,10 @@
             .form-grid { grid-template-columns: 1fr; }
             .q-card { padding: 0.8rem 1rem; }
             .optiuni-grid { grid-template-columns: 1fr; }
+            .search-results .result-item .result-preview {
+                -webkit-line-clamp: 1;
+                line-clamp: 1;
+            }
         }
         
         /* ===== EDIT CAPITOL FORM ===== */
@@ -928,20 +956,20 @@
             display: none;
         }
         
-        /* ===== AI BADGE - ascuns pentru S2 și S3 ===== */
-        .ai-eval-badge.hidden-ai {
-            display: none !important;
+        /* ===== SCROLLBAR FOR SEARCH RESULTS ===== */
+        .search-results::-webkit-scrollbar {
+            width: 6px;
         }
-        
-        /* ===== HIGHLIGHT SEARCH ===== */
-        .highlight-match {
-            background: rgba(67, 97, 238, 0.2);
-            padding: 0 2px;
-            border-radius: 2px;
-            font-weight: 600;
+        .search-results::-webkit-scrollbar-track {
+            background: var(--bg-input);
+            border-radius: 4px;
         }
-        [data-theme="dark"] .highlight-match {
-            background: rgba(108, 140, 255, 0.3);
+        .search-results::-webkit-scrollbar-thumb {
+            background: var(--primary);
+            border-radius: 4px;
+        }
+        .search-results::-webkit-scrollbar-thumb:hover {
+            background: var(--primary-dark);
         }
     </style>
 </head>
@@ -1301,18 +1329,28 @@ document.addEventListener('DOMContentLoaded', async () => {
             document.getElementById('search-results').classList.remove('visible');
         }
     });
+    
+    // Keyboard shortcuts pentru căutare
     document.addEventListener('keydown', function(e) {
-    // Ctrl+F sau Cmd+F - focus pe bara de căutare
-    if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
-        e.preventDefault();
-        document.getElementById('search-input').focus();
-    }
-    // Escape - închide rezultatele căutării
-    if (e.key === 'Escape') {
-        document.getElementById('search-results').classList.remove('visible');
-        document.getElementById('search-input').blur();
-    }
-});
+        // Ctrl+F sau Cmd+F - focus pe bara de căutare
+        if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+            e.preventDefault();
+            document.getElementById('search-input').focus();
+        }
+        // Escape - închide rezultatele căutării
+        if (e.key === 'Escape') {
+            document.getElementById('search-results').classList.remove('visible');
+            document.getElementById('search-input').blur();
+        }
+        // Enter în bara de căutare
+        if (e.key === 'Enter') {
+            const searchInput = document.getElementById('search-input');
+            if (document.activeElement === searchInput) {
+                e.preventDefault();
+                performSearch();
+            }
+        }
+    });
 });
 
 // ============================================================
@@ -1388,11 +1426,20 @@ let numeUtilizator = '';
 // ============================================================
 // SEARCH FUNCTIONS
 // ============================================================
+function normalizeSearchText(text) {
+    return text
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
 function handleSearch(query) {
     const resultsContainer = document.getElementById('search-results');
     const clearBtn = document.getElementById('search-clear');
     
-    // Dacă query-ul are mai puțin de 2 caractere, ascunde rezultatele
     if (query.trim().length < 2) {
         resultsContainer.classList.remove('visible');
         clearBtn.classList.remove('visible');
@@ -1401,28 +1448,14 @@ function handleSearch(query) {
     
     clearBtn.classList.add('visible');
     
-    // Normalizează query-ul pentru căutare (elimină diacritice, litere mari)
     const searchQuery = normalizeSearchText(query.trim());
     
-    // Caută în toate exercițiile după textul REAL al enunțului
     const results = allExercitii.filter(ex => {
-        // Normalizează și textul enunțului pentru comparare
         const exerciseText = normalizeSearchText(ex.text);
-        // Verifică dacă query-ul este inclus în enunț
         return exerciseText.includes(searchQuery);
     });
     
     displaySearchResults(results, query);
-}
-
-function normalizeSearchText(text) {
-    return text
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '') // Elimină diacritice (ă, î, ș, ț, â)
-        .replace(/[^a-z0-9\s]/g, ' ') // Înlocuiește caracterele speciale cu spațiu
-        .replace(/\s+/g, ' ') // Elimină spațiile multiple
-        .trim();
 }
 
 function performSearch() {
@@ -1433,6 +1466,7 @@ function performSearch() {
     }
     handleSearch(query);
 }
+
 function clearSearch() {
     document.getElementById('search-input').value = '';
     document.getElementById('search-results').classList.remove('visible');
@@ -1455,17 +1489,14 @@ function displaySearchResults(results, query) {
     }
     
     let html = '';
-    // Limitează rezultatele la maximum 10 pentru a nu aglomera
     const displayResults = results.slice(0, 10);
     
-    displayResults.forEach((ex, index) => {
+    displayResults.forEach((ex) => {
         const subiectNume = ex.subiect === 's1' ? 'Subiectul I' : (ex.subiect === 's2' ? 'Subiectul II' : 'Subiectul III');
         const tipNume = ex.tip === 'grila' ? 'Grila' : (ex.tip === 'cod' ? 'Programare' : 'Pseudocod');
         
-        // Evidențiază textul căutat în enunț
         let highlightedText = ex.text;
         try {
-            // Escape caractere speciale din query pentru regex
             const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const regex = new RegExp(`(${escapedQuery})`, 'gi');
             highlightedText = ex.text.replace(regex, '<span class="highlight-match">$1</span>');
@@ -1473,11 +1504,10 @@ function displaySearchResults(results, query) {
             highlightedText = ex.text;
         }
         
-        // Dacă textul este prea lung, trunchiază
+        // Trunchiere inteligentă
         const maxLength = 200;
         let displayText = highlightedText;
         if (displayText.length > maxLength) {
-            // Găsește poziția primului match pentru a trunchia inteligent
             const matchIndex = displayText.toLowerCase().indexOf(query.toLowerCase());
             if (matchIndex > maxLength / 2) {
                 displayText = '...' + displayText.substring(Math.max(0, matchIndex - 50), matchIndex + 100) + '...';
@@ -1499,7 +1529,6 @@ function displaySearchResults(results, query) {
         `;
     });
     
-    // Dacă sunt mai multe rezultate decât cele afișate
     if (results.length > 10) {
         html += `
             <div class="result-item" style="text-align:center; color:var(--text-secondary); font-style:italic; cursor:default;">
@@ -1513,12 +1542,10 @@ function displaySearchResults(results, query) {
 }
 
 function redirectToExercise(exerciseId) {
-    // Închide rezultatele
     document.getElementById('search-results').classList.remove('visible');
     document.getElementById('search-input').value = '';
     document.getElementById('search-clear').classList.remove('visible');
     
-    // Caută exercițiul în allExercitii
     const exercise = allExercitii.find(ex => String(ex.id) === String(exerciseId));
     
     if (!exercise) {
@@ -1526,7 +1553,6 @@ function redirectToExercise(exerciseId) {
         return;
     }
     
-    // Generează un test cu doar acest exercițiu
     currentTest = {
         id: Date.now(),
         questions: [exercise],
@@ -1536,10 +1562,8 @@ function redirectToExercise(exerciseId) {
     currentQuestionIndex = 0;
     answers = {};
     
-    // Afișează lista de test
     displayTestList();
     
-    // Mergi la step 2
     document.getElementById('step1-indicator').classList.remove('active');
     document.getElementById('step1-indicator').classList.add('done');
     document.getElementById('step1-indicator2').classList.add('done');
@@ -1827,7 +1851,7 @@ function startSolving() {
 }
 
 // ============================================================
-// LOAD QUESTION - AFIȘEAZĂ IMAGINEA DOAR DACĂ EXISTĂ
+// LOAD QUESTION
 // ============================================================
 function loadQuestion(index) {
     if (!currentTest || !currentTest.questions.length) return;
@@ -1907,8 +1931,10 @@ function loadQuestion(index) {
         document.getElementById('scris-answer').value = answers[q.id] || '';
     }
     
+    // Ascunde rezolvarea corectă
     document.getElementById('rezolvare-corecta-box').classList.remove('visible');
     
+    // Setează baremul formatat
     const rezolvareText = document.getElementById('rezolvare-corecta-text');
     if (q.barem) {
         rezolvareText.textContent = q.barem;
@@ -1965,22 +1991,6 @@ function nextQuestion() {
 }
 
 // ============================================================
-// EVALUARE OBIECTIVĂ - CA LA BAC (PUNCTAJ PROPORȚIONAL)
-// ============================================================
-// ============================================================
-// EVALUARE OBIECTIVĂ - CA UN PROFESOR DE TREABĂ
-// ============================================================
-// ============================================================
-// EVALUARE ECHILIBRATĂ - CA UN CORECTOR NORMAL DE BAC
-// ============================================================
-// ============================================================
-// EVALUARE STRICTĂ DUPĂ BAREM - CA LA BAC
-// ============================================================
-// ============================================================
-// EVALUARE INTELIGENTĂ - RECUNOAȘTE SOLUȚIILE CORECTE
-// ============================================================
-// ============================================================
-// ============================================================
 // EVALUARE INTELIGENTĂ - RECUNOAȘTE SOLUȚIA EXACTĂ
 // ============================================================
 async function evaluateWithAI(answer, question) {
@@ -1996,24 +2006,21 @@ async function evaluateWithAI(answer, question) {
             const cleanBarem = normalizeText(question?.barem || '');
 
             // ===== VERIFICARE SPECIALĂ: SOLUȚIA ESTE EXACT CA ÎN BAREM =====
-            // Elimină spațiile multiple și caracterele speciale pentru comparare
             const normalizeForComparison = (text) => {
                 return text
                     .toLowerCase()
                     .normalize('NFD')
                     .replace(/[\u0300-\u036f]/g, '')
-                    .replace(/\s+/g, ' ')  // Înlocuiește spațiile multiple cu unul singur
-                    .replace(/[^\w\s]/g, '') // Elimină caracterele speciale (;, {}, etc.)
+                    .replace(/\s+/g, ' ')
+                    .replace(/[^\w\s]/g, '')
                     .trim();
             };
 
             const answerClean = normalizeForComparison(answer || '');
             const baremClean = normalizeForComparison(question?.barem || '');
 
-            // Dacă soluția este identică sau aproape identică cu baremul
             const isExactMatch = answerClean === baremClean;
             
-            // Verifică dacă soluția conține toate cuvintele cheie din barem
             const baremWords = baremClean.split(/\s+/).filter(w => w.length > 2);
             const answerWords = answerClean.split(/\s+/).filter(w => w.length > 2);
             
@@ -2023,11 +2030,8 @@ async function evaluateWithAI(answer, question) {
             });
             
             const coverage = baremWords.length > 0 ? (matchedWords / baremWords.length) * 100 : 100;
-            
-            // Dacă acoperirea este peste 90%, considerăm că soluția este corectă
             const isAlmostExact = coverage >= 90;
 
-            // ===== Dacă soluția este exactă sau aproape exactă =====
             if (isExactMatch || isAlmostExact) {
                 let feedbackText = `📊 Punctaj: 100/100\n`;
                 feedbackText += `🎯 EXCELENT - soluție corectă conform baremului`;
@@ -2073,39 +2077,31 @@ async function evaluateWithAI(answer, question) {
                 const answerLower = cleanAnswer;
                 const baremLower = cleanBarem;
 
-                // 1. STRUCTURA PROGRAMULUI (max 20p)
-                let structura = 0;
-                if (answerLower.includes('#include')) structura += 5;
-                if (answerLower.includes('main')) structura += 5;
-                if (answerLower.includes('return')) structura += 5;
-                if (answerLower.includes('using namespace')) structura += 5;
-                punctaj += structura;
+                if (answerLower.includes('#include')) punctaj += 5;
+                if (answerLower.includes('main')) punctaj += 5;
+                if (answerLower.includes('return')) punctaj += 5;
+                if (answerLower.includes('using namespace')) punctaj += 5;
 
-                // 2. CITIRE DATE (max 15p)
                 if (answerLower.includes('cin') || answerLower.includes('scanf') || answerLower.includes('fgets')) {
                     punctaj += 15;
                 }
 
-                // 3. AFIȘARE REZULTATE (max 15p)
                 if (answerLower.includes('cout') || answerLower.includes('printf') || answerLower.includes('print')) {
                     punctaj += 15;
                 }
 
-                // 4. STRUCTURI REPETITIVE (max 15p)
                 let structuriRepetitive = 0;
                 if (answerLower.includes('for')) structuriRepetitive += 8;
                 if (answerLower.includes('while')) structuriRepetitive += 7;
                 if (answerLower.includes('do')) structuriRepetitive += 5;
                 punctaj += Math.min(15, structuriRepetitive);
 
-                // 5. STRUCTURI CONDIȚIONALE (max 10p)
                 let conditii = 0;
                 if (answerLower.includes('if')) conditii += 5;
                 if (answerLower.includes('else')) conditii += 3;
                 if (answerLower.includes('switch')) conditii += 2;
                 punctaj += Math.min(10, conditii);
 
-                // 6. ACCOPERIRE BAREM (max 25p)
                 const baremKW = extractKeywords(baremLower);
                 const answerWords = new Set(answerLower.split(/\s+/));
                 const baremWords = baremKW.words;
@@ -2134,7 +2130,6 @@ async function evaluateWithAI(answer, question) {
                 
                 punctaj += scorBarem;
 
-                // 7. SINTAXĂ DE BAZĂ (max 5p)
                 if (answerLower.includes(';')) punctaj += 3;
                 if (answerLower.includes('{') && answerLower.includes('}')) punctaj += 2;
 
@@ -2152,27 +2147,22 @@ async function evaluateWithAI(answer, question) {
                 const baremWords = baremKW.words;
                 const baremPhrases = baremKW.phrases;
 
-                // 1. STRUCTURĂ ALGORITM (max 20p)
                 if (answerLower.includes('algoritm') || answerLower.includes('pas')) punctaj += 8;
                 if (answerLower.includes('inceput') || answerLower.includes('început')) punctaj += 6;
                 if (answerLower.includes('sfarsit') || answerLower.includes('sfârșit')) punctaj += 6;
 
-                // 2. CITIRE DATE (max 15p)
                 if (answerLower.includes('citeste') || answerLower.includes('citesc') || answerLower.includes('input')) {
                     punctaj += 15;
                 }
 
-                // 3. AFIȘARE REZULTATE (max 15p)
                 if (answerLower.includes('afis') || answerLower.includes('afiș') || answerLower.includes('output')) {
                     punctaj += 15;
                 }
 
-                // 4. STRUCTURI DE CONTROL (max 15p)
                 if (answerLower.includes('pentru')) punctaj += 6;
                 if (answerLower.includes('cat timp') || answerLower.includes('cât timp')) punctaj += 5;
                 if (answerLower.includes('daca') || answerLower.includes('dacă')) punctaj += 4;
 
-                // 5. ACCOPERIRE BAREM (max 35p)
                 let matchedWords = 0;
                 baremWords.forEach(word => {
                     if (answerWords.has(word)) matchedWords++;
@@ -2250,7 +2240,7 @@ async function evaluateWithAI(answer, question) {
 }
 
 // ============================================================
-// SUBMIT ANSWER - CU AFIȘARE BAREM FORMATAT
+// SUBMIT ANSWER
 // ============================================================
 async function submitAnswer() {
     if (isEvaluating) return;
@@ -2304,6 +2294,7 @@ async function submitAnswer() {
     feedbackBox.textContent = feedbackMsg;
     feedbackBox.className = `feedback-box ${isCorrect ? 'correct' : 'wrong'}`;
     
+    // AFIȘEAZĂ REZOLVAREA CORECTĂ
     const rezolvareBox = document.getElementById('rezolvare-corecta-box');
     const rezolvareText = document.getElementById('rezolvare-corecta-text');
     if (q.barem) {
@@ -2393,6 +2384,9 @@ function runCode() {
     }, 800);
 }
 
+// ============================================================
+// SAVE EXERCIȚIU LA SERVER
+// ============================================================
 async function saveExercitiuToServer(exercitiu) {
     const token = localStorage.getItem('accessToken');
     if (!token) {
@@ -2422,7 +2416,7 @@ async function saveExercitiuToServer(exercitiu) {
 }
 
 // ============================================================
-// PUBLICĂ EXERCIȚIU - CU BAREM ȘI VERIFICARE DUBLURI
+// PUBLICĂ EXERCIȚIU
 // ============================================================
 async function publicaExercitiu() {
     if (rolUtilizator === 'guest') {
@@ -2828,7 +2822,6 @@ function resetAll() {
     document.getElementById('submit-btn').disabled = false;
     document.getElementById('submit-text').textContent = 'Trimite';
     
-    // Curăță căutarea
     document.getElementById('search-input').value = '';
     document.getElementById('search-results').classList.remove('visible');
     document.getElementById('search-clear').classList.remove('visible');
