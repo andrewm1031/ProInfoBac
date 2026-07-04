@@ -1922,6 +1922,9 @@ function nextQuestion() {
 // ============================================================
 // EVALUARE STRICTĂ DUPĂ BAREM - CA LA BAC
 // ============================================================
+// ============================================================
+// EVALUARE INTELIGENTĂ - RECUNOAȘTE SOLUȚIILE CORECTE
+// ============================================================
 async function evaluateWithAI(answer, question) {
     return new Promise((resolve) => {
         setTimeout(() => {
@@ -1959,18 +1962,100 @@ async function evaluateWithAI(answer, question) {
                 return { words: new Set(words), phrases: new Set(phrases) };
             };
 
-            // === EVALUARE COD C/C++ - STRICT DUPĂ BAREM ===
+            // === VERIFICĂ DACĂ SOLUȚIA ESTE CORECTĂ ===
+            const isSolutionCorrect = (answerLower, baremLower) => {
+                // 1. Verifică structurile esențiale
+                const hasInclude = answerLower.includes('#include');
+                const hasMain = answerLower.includes('main');
+                const hasReturn = answerLower.includes('return');
+                const hasUsing = answerLower.includes('using namespace');
+                const hasCin = answerLower.includes('cin') || answerLower.includes('scanf');
+                const hasCout = answerLower.includes('cout') || answerLower.includes('printf');
+                
+                // 2. Verifică structurile de control
+                const hasFor = answerLower.includes('for');
+                const hasWhile = answerLower.includes('while');
+                const hasDo = answerLower.includes('do');
+                const hasIf = answerLower.includes('if');
+                const hasElse = answerLower.includes('else');
+                
+                // 3. Verifică cuvintele cheie din barem
+                const baremKW = extractKeywords(baremLower);
+                const answerWords = new Set(answerLower.split(/\s+/));
+                const baremWords = baremKW.words;
+                const baremPhrases = baremKW.phrases;
+                
+                let matchedWords = 0;
+                baremWords.forEach(word => {
+                    if (answerWords.has(word)) matchedWords++;
+                });
+                
+                let matchedPhrases = 0;
+                baremPhrases.forEach(phrase => {
+                    if (answerLower.includes(phrase)) matchedPhrases++;
+                });
+                
+                // 4. Calculează acoperirea baremului
+                const totalBaremItems = baremWords.size + baremPhrases.size;
+                let acoperireBarem = 0;
+                if (totalBaremItems > 0) {
+                    const totalMatched = matchedWords * 0.5 + matchedPhrases * 1.5;
+                    const maxPossible = baremWords.size * 0.5 + baremPhrases.size * 1.5;
+                    acoperireBarem = Math.round((totalMatched / maxPossible) * 100);
+                } else {
+                    acoperireBarem = 100; // Dacă baremul e gol, considerăm 100%
+                }
+                
+                // 5. Determină dacă soluția este corectă
+                // O soluție este corectă dacă:
+                // - Are structura de bază (include, main)
+                // - Are citire și afișare
+                // - Are cel puțin o structură repetitivă SAU condițională (depinde de problemă)
+                // - Acoperirea baremului este ≥ 70%
+                
+                const areElementeDeBaza = hasInclude && hasMain && hasReturn;
+                const areCitireAfișare = hasCin && hasCout;
+                const areStructuriControl = hasFor || hasWhile || hasDo || hasIf || hasElse;
+                const baremSuficient = acoperireBarem >= 70;
+                
+                // Dacă toate condițiile sunt îndeplinite, soluția este corectă
+                const esteCorect = areElementeDeBaza && areCitireAfișare && areStructuriControl && baremSuficient;
+                
+                return {
+                    esteCorect,
+                    acoperireBarem,
+                    detaliile: {
+                        areElementeDeBaza,
+                        areCitireAfișare,
+                        areStructuriControl,
+                        baremSuficient
+                    }
+                };
+            };
+
+            // === EVALUARE COD C/C++ ===
             const evalCode = () => {
                 let punctaj = 0;
                 const answerLower = cleanAnswer;
-                const baremKW = extractKeywords(cleanBarem);
-                const answerWords = new Set(answerLower.split(/\s+/));
-
+                const baremLower = cleanBarem;
+                
+                // Verifică dacă soluția este corectă
+                const rezultat = isSolutionCorrect(answerLower, baremLower);
+                
+                if (rezultat.esteCorect) {
+                    // Dacă soluția este corectă, acordă 100%
+                    return 100;
+                }
+                
+                // Dacă nu este complet corectă, punctează parțial
+                
                 // 1. STRUCTURA PROGRAMULUI (max 20p)
-                if (answerLower.includes('#include')) punctaj += 5;
-                if (answerLower.includes('main')) punctaj += 5;
-                if (answerLower.includes('return')) punctaj += 5;
-                if (answerLower.includes('using namespace')) punctaj += 5;
+                let structura = 0;
+                if (answerLower.includes('#include')) structura += 5;
+                if (answerLower.includes('main')) structura += 5;
+                if (answerLower.includes('return')) structura += 5;
+                if (answerLower.includes('using namespace')) structura += 5;
+                punctaj += structura;
 
                 // 2. CITIRE DATE (max 15p)
                 if (answerLower.includes('cin') || answerLower.includes('scanf') || answerLower.includes('fgets')) {
@@ -1996,7 +2081,9 @@ async function evaluateWithAI(answer, question) {
                 if (answerLower.includes('switch')) conditii += 2;
                 punctaj += Math.min(10, conditii);
 
-                // 6. ACCOPERIRE BAREM - STRICT (max 25p)
+                // 6. ACCOPERIRE BAREM (max 25p)
+                const baremKW = extractKeywords(baremLower);
+                const answerWords = new Set(answerLower.split(/\s+/));
                 const baremWords = baremKW.words;
                 const baremPhrases = baremKW.phrases;
                 
@@ -2018,49 +2105,67 @@ async function evaluateWithAI(answer, question) {
                     const maxPossible = baremWords.size * 0.5 + baremPhrases.size * 1.5;
                     scorBarem = Math.min(25, Math.round((totalMatched / maxPossible) * 25));
                 } else {
-                    // Dacă baremul e gol, verifică cuvinte cheie generale
-                    const generalKeywords = ['suma', 'produs', 'cmmdc', 'cmmmc', 'prim', 'par', 'impar', 'vector', 'tablou', 'matrice', 'graf', 'nod', 'muchie', 'arbore', 'fibonacci', 'factorial', 'palindrom', 'invers', 'divizor', 'media', 'maxim', 'minim'];
-                    let generalMatch = 0;
-                    generalKeywords.forEach(kw => {
-                        if (answerLower.includes(kw)) generalMatch++;
-                    });
-                    scorBarem = Math.min(25, generalMatch * 3);
+                    scorBarem = 25; // Dacă baremul e gol, acordă punctajul maxim
                 }
                 
                 punctaj += scorBarem;
 
+                // 7. SINTAXĂ DE BAZĂ (max 5p)
+                if (answerLower.includes(';')) punctaj += 3;
+                if (answerLower.includes('{') && answerLower.includes('}')) punctaj += 2;
+
+                // 8. BONUS: dacă are elementele de bază, crește punctajul
+                const areElementeDeBaza = answerLower.includes('#include') && answerLower.includes('main') && answerLower.includes('return');
+                const areCitireAfișare = (answerLower.includes('cin') || answerLower.includes('scanf')) && (answerLower.includes('cout') || answerLower.includes('printf'));
+                
+                if (areElementeDeBaza && areCitireAfișare) {
+                    // Dacă are structura de bază și citire+afișare, dar lipsește algoritmul
+                    if (punctaj < 60) punctaj = 60;
+                }
+
                 return Math.min(100, punctaj);
             };
 
-            // === EVALUARE PSEUDOCOD / SCRIS - STRICT DUPĂ BAREM ===
+            // === EVALUARE PSEUDOCOD / SCRIS ===
             const evalScris = () => {
                 let punctaj = 0;
-                const baremKW = extractKeywords(cleanBarem);
-                const answerWords = new Set(cleanAnswer.split(/\s+/));
+                const answerLower = cleanAnswer;
+                const baremLower = cleanBarem;
+                
+                // Verifică dacă soluția este corectă
+                const rezultat = isSolutionCorrect(answerLower, baremLower);
+                
+                if (rezultat.esteCorect) {
+                    return 100;
+                }
+                
+                // Punctaj parțial pentru pseudocod
+                const baremKW = extractKeywords(baremLower);
+                const answerWords = new Set(answerLower.split(/\s+/));
                 const baremWords = baremKW.words;
                 const baremPhrases = baremKW.phrases;
 
                 // 1. STRUCTURĂ ALGORITM (max 20p)
-                if (cleanAnswer.includes('algoritm') || cleanAnswer.includes('pas')) punctaj += 8;
-                if (cleanAnswer.includes('inceput') || cleanAnswer.includes('început')) punctaj += 6;
-                if (cleanAnswer.includes('sfarsit') || cleanAnswer.includes('sfârșit')) punctaj += 6;
+                if (answerLower.includes('algoritm') || answerLower.includes('pas')) punctaj += 8;
+                if (answerLower.includes('inceput') || answerLower.includes('început')) punctaj += 6;
+                if (answerLower.includes('sfarsit') || answerLower.includes('sfârșit')) punctaj += 6;
 
                 // 2. CITIRE DATE (max 15p)
-                if (cleanAnswer.includes('citeste') || cleanAnswer.includes('citesc') || cleanAnswer.includes('input')) {
+                if (answerLower.includes('citeste') || answerLower.includes('citesc') || answerLower.includes('input')) {
                     punctaj += 15;
                 }
 
                 // 3. AFIȘARE REZULTATE (max 15p)
-                if (cleanAnswer.includes('afis') || cleanAnswer.includes('afiș') || cleanAnswer.includes('output')) {
+                if (answerLower.includes('afis') || answerLower.includes('afiș') || answerLower.includes('output')) {
                     punctaj += 15;
                 }
 
                 // 4. STRUCTURI DE CONTROL (max 15p)
-                if (cleanAnswer.includes('pentru')) punctaj += 6;
-                if (cleanAnswer.includes('cat timp') || cleanAnswer.includes('cât timp')) punctaj += 5;
-                if (cleanAnswer.includes('daca') || cleanAnswer.includes('dacă')) punctaj += 4;
+                if (answerLower.includes('pentru')) punctaj += 6;
+                if (answerLower.includes('cat timp') || answerLower.includes('cât timp')) punctaj += 5;
+                if (answerLower.includes('daca') || answerLower.includes('dacă')) punctaj += 4;
 
-                // 5. ACCOPERIRE BAREM - STRICT (max 35p)
+                // 5. ACCOPERIRE BAREM (max 35p)
                 let matchedWords = 0;
                 baremWords.forEach(word => {
                     if (answerWords.has(word)) matchedWords++;
@@ -2068,7 +2173,7 @@ async function evaluateWithAI(answer, question) {
 
                 let matchedPhrases = 0;
                 baremPhrases.forEach(phrase => {
-                    if (cleanAnswer.includes(phrase)) matchedPhrases++;
+                    if (answerLower.includes(phrase)) matchedPhrases++;
                 });
 
                 const totalBaremItems = baremWords.size + baremPhrases.size;
@@ -2079,10 +2184,7 @@ async function evaluateWithAI(answer, question) {
                     const maxPossible = baremWords.size * 0.5 + baremPhrases.size * 1.5;
                     scorBarem = Math.min(35, Math.round((totalMatched / maxPossible) * 35));
                 } else {
-                    const hasAlgoritm = cleanAnswer.includes('algoritm') || cleanAnswer.includes('pas');
-                    const hasStructura = cleanAnswer.includes('pentru') || cleanAnswer.includes('cat timp') || cleanAnswer.includes('daca');
-                    if (hasAlgoritm) scorBarem += 15;
-                    if (hasStructura) scorBarem += 20;
+                    scorBarem = 35;
                 }
                 
                 punctaj += Math.min(35, scorBarem);
@@ -2102,7 +2204,7 @@ async function evaluateWithAI(answer, question) {
                 scorFinal = 0;
             }
 
-            // === DETERMINARE STARE - STRICTĂ ===
+            // === DETERMINARE STARE ===
             let stare = '';
             let isCorrect = false;
             
