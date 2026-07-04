@@ -1439,34 +1439,72 @@
         // ============================================================
         // ȘTERGE RESURSĂ
         // ============================================================
-        async function stergeResursa(id) {
-            if (!confirm('Sigur dorești să ștergi această resursă?')) return;
+       async function stergeResursa(id) {
+    if (!confirm('Sigur dorești să ștergi această resursă?')) return;
+    
+    const token = localStorage.getItem('accessToken');
+    if (!token) { 
+        showToast('⚠️ Trebuie să fii autentificat!', 'error');
+        window.location.href = '/'; 
+        return; 
+    }
+    
+    // Salvează id-ul pentru a-l elimina din UI imediat
+    const idToDelete = id;
+    
+    try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
+        
+        const response = await fetch(`/api/resurse/${idToDelete}`, {
+            method: 'DELETE',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            signal: controller.signal
+        });
+        
+        clearTimeout(timeoutId);
+        
+        if (response.ok) {
+            showToast('✅ Resursa a fost ștearsă cu succes!');
             
-            const token = localStorage.getItem('accessToken');
-            if (!token) { window.location.href = '/'; return; }
+            // Șterge din array-ul local imediat
+            resurse = resurse.filter(r => r.id !== idToDelete);
             
-            try {
-                const response = await fetch(`/api/resurse/${id}`, {
-                    method: 'DELETE',
-                    headers: {
-                        'Authorization': `Bearer ${token}`,
-                        'Content-Type': 'application/json'
-                    }
-                });
-                
-                if (response.ok) {
-                    showToast('✅ Resursa a fost ștearsă!');
-                    // Forțează reîncărcarea
-                    localStorage.removeItem('bibliotecaResurseCache');
-                    await incarcaResurse(true);
-                } else {
-                    const data = await response.json();
-                    showToast('⚠️ ' + (data.detail || 'Eroare la ștergere'), 'error');
-                }
-            } catch (error) {
-                showToast('⚠️ Eroare de conexiune: ' + error.message, 'error');
-            }
+            // Șterge din localStorage complet
+            localStorage.removeItem('bibliotecaResurse');
+            localStorage.removeItem('bibliotecaResurseCache');
+            localStorage.removeItem('bibliotecaResurseCacheTime');
+            
+            // Actualizează UI-ul imediat
+            afiseazaResurse();
+            actualizeazaStatistici();
+            
+            // Reîncarcă din server în fundal pentru a fi sigur
+            setTimeout(async () => {
+                await incarcaResurse(true);
+            }, 500);
+            
+        } else {
+            const data = await response.json().catch(() => ({}));
+            showToast('⚠️ ' + (data.detail || 'Eroare la ștergere'), 'error');
+            
+            // În caz de eroare, reîncarcă pentru a restabili starea corectă
+            await incarcaResurse(true);
         }
+    } catch (error) {
+        console.error('❌ Eroare la ștergere:', error);
+        if (error.name === 'AbortError') {
+            showToast('⏱️ Timeout - încearcă din nou', 'warning');
+        } else {
+            showToast('⚠️ Eroare de conexiune: ' + error.message, 'error');
+        }
+        // Reîncarcă pentru a fi sigur
+        await incarcaResurse(true);
+    }
+}
 
         // ============================================================
         // UPLOAD
