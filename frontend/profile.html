@@ -182,17 +182,6 @@
         }
         .card:hover { box-shadow: var(--shadow-hover); }
         
-        .card-title {
-            font-size: 1.2rem;
-            font-weight: 700;
-            margin-bottom: 1rem;
-            display: flex;
-            align-items: center;
-            gap: 0.6rem;
-            color: var(--text-primary);
-        }
-        .card-title i { color: var(--primary); }
-        
         .breadcrumb {
             font-size: 0.85rem;
             color: var(--text-secondary);
@@ -269,16 +258,6 @@
             margin-top: 1.2rem;
         }
         
-        /* ===== RESPONSIVE ===== */
-        @media (max-width: 600px) {
-            body { padding: 1rem; }
-            .app-header { flex-direction: column; text-align: center; padding: 0.8rem 1rem; }
-            .header-actions { justify-content: center; }
-            .card { padding: 1.2rem; }
-            .page-title { font-size: 1.4rem; }
-            .detail-row { flex-direction: column; align-items: flex-start; gap: 0.3rem; }
-        }
-        
         /* ===== BADGE ROL ===== */
         .role-badge {
             display: inline-flex;
@@ -300,6 +279,16 @@
         .role-badge.guest {
             background: var(--bg-input);
             color: var(--text-secondary);
+        }
+        
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 600px) {
+            body { padding: 1rem; }
+            .app-header { flex-direction: column; text-align: center; padding: 0.8rem 1rem; }
+            .header-actions { justify-content: center; }
+            .card { padding: 1.2rem; }
+            .page-title { font-size: 1.4rem; }
+            .detail-row { flex-direction: column; align-items: flex-start; gap: 0.3rem; }
         }
     </style>
 </head>
@@ -356,10 +345,6 @@
                 <div class="detail-row">
                     <span class="detail-label"><i class="fas fa-calendar-check"></i> Membru din</span>
                     <span class="detail-value" id="profile-created">-</span>
-                </div>
-                <div class="detail-row">
-                    <span class="detail-label"><i class="fas fa-id-badge"></i> ID utilizator</span>
-                    <span class="detail-value" id="profile-id">-</span>
                 </div>
             </div>
 
@@ -418,13 +403,12 @@
             const loginBtn = document.getElementById('login-btn');
             const logoutBtn = document.getElementById('logout-btn');
             const profileStatus = document.getElementById('profile-status');
-            const profileSummary = document.getElementById('profile-summary');
 
             if (isLoggedIn) {
                 loginBtn.style.display = 'none';
                 logoutBtn.style.display = 'inline-flex';
                 profileStatus.textContent = '✅ Autentificat';
-                profileSummary.innerHTML = `
+                document.getElementById('profile-summary').innerHTML = `
                     <strong>Statut:</strong> Cont autentificat. 
                     <span style="color: var(--text-secondary);">Datele tale sunt salvate în baza de date.</span>
                 `;
@@ -432,7 +416,7 @@
                 loginBtn.style.display = 'inline-flex';
                 logoutBtn.style.display = 'none';
                 profileStatus.textContent = '👤 Guest';
-                profileSummary.innerHTML = `
+                document.getElementById('profile-summary').innerHTML = `
                     <strong>Statut:</strong> Vizitator (Guest). 
                     <span style="color: var(--text-secondary);">
                         <a href="/login" style="color: var(--primary); font-weight: 600;">Autentifică-te</a> 
@@ -440,6 +424,16 @@
                     </span>
                 `;
             }
+        }
+
+        // ============================================================
+        // EXTRACT USERNAME FROM EMAIL
+        // ============================================================
+        function extractUsername(email) {
+            if (!email) return '-';
+            // Elimină @domeniu.com
+            const username = email.split('@')[0];
+            return username;
         }
 
         // ============================================================
@@ -455,7 +449,7 @@
                     role: 'guest',
                     isLoggedIn: false,
                     createdAt: '-',
-                    id: '-'
+                    username: 'guest'
                 };
             }
 
@@ -473,14 +467,20 @@
                 }
 
                 const data = await response.json();
+                const email = data.email || '-';
+                const username = extractUsername(email);
                 
                 return {
-                    name: data.name || data.email?.split('@')[0] || 'Utilizator',
-                    email: data.email || '-',
+                    name: data.name || username || 'Utilizator',
+                    email: email,
                     role: data.role || 'student',
                     isLoggedIn: true,
-                    createdAt: data.createdAt ? new Date(data.createdAt).toLocaleDateString('ro-RO') : '-',
-                    id: data.id || data._id || '-'
+                    createdAt: data.createdAt ? new Date(data.createdAt).toLocaleDateString('ro-RO', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric'
+                    }) : '-',
+                    username: username
                 };
             } catch (error) {
                 console.warn('Profil: fallback guest', error);
@@ -490,7 +490,7 @@
                     role: 'guest',
                     isLoggedIn: false,
                     createdAt: '-',
-                    id: '-'
+                    username: 'guest'
                 };
             }
         }
@@ -505,7 +505,6 @@
             document.getElementById('profile-name').textContent = user.name;
             document.getElementById('profile-email').textContent = user.email;
             document.getElementById('profile-created').textContent = user.createdAt;
-            document.getElementById('profile-id').textContent = user.id;
             
             // Setează rolul cu badge
             const roleElement = document.getElementById('profile-role');
@@ -514,13 +513,13 @@
                 'student': '🎓 Elev',
                 'guest': '👤 Guest'
             };
-            roleElement.textContent = roleLabels[user.role] || user.role;
             
             // Adaugă badge pentru rol
-            const roleBadge = document.createElement('span');
-            roleBadge.className = `role-badge ${user.role}`;
-            roleBadge.textContent = user.role === 'teacher' ? 'Profesor' : user.role === 'student' ? 'Elev' : 'Guest';
-            roleElement.appendChild(roleBadge);
+            const roleText = roleLabels[user.role] || user.role;
+            roleElement.innerHTML = `
+                ${roleText}
+                <span class="role-badge ${user.role}">${user.role === 'teacher' ? 'Profesor' : user.role === 'student' ? 'Elev' : 'Guest'}</span>
+            `;
             
             // Setează UI-ul în funcție de autentificare
             setProfileUI(user.isLoggedIn, user);
