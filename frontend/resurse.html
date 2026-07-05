@@ -316,11 +316,17 @@
             border: 1px solid var(--border-color);
             transition: var(--transition);
             position: relative;
+            animation: fadeIn 0.3s ease;
         }
         .resource-card:hover {
             transform: translateY(-4px);
             box-shadow: var(--shadow-hover);
             border-color: var(--primary);
+        }
+        .resource-card.deleting {
+            opacity: 0.5;
+            pointer-events: none;
+            transform: scale(0.95);
         }
         
         .resource-card .file-icon {
@@ -555,6 +561,37 @@
             color: var(--text-secondary);
         }
         
+        .uploading-indicator {
+            display: none;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: var(--primary-light);
+            border-radius: 8px;
+            color: var(--primary);
+            font-weight: 600;
+            font-size: 0.85rem;
+            margin-top: 0.5rem;
+        }
+        .uploading-indicator.active {
+            display: flex;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .fa-spin-custom {
+            animation: spin 0.8s linear infinite;
+        }
+        
+        .text-muted { color: var(--text-secondary); }
+        .flex { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+        .hidden { display: none !important; }
+        
         @media (max-width: 768px) {
             .app-header { flex-direction: column; text-align: center; }
             .header-actions { width: 100%; justify-content: center; }
@@ -573,14 +610,6 @@
             .page-title { font-size: 1.4rem; }
             .stats-row { grid-template-columns: 1fr; }
         }
-        
-        @keyframes fadeIn {
-            from { opacity: 0; transform: scale(0.95); }
-            to { opacity: 1; transform: scale(1); }
-        }
-        .text-muted { color: var(--text-secondary); }
-        .flex { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-        .hidden { display: none !important; }
     </style>
 </head>
 <body>
@@ -609,9 +638,6 @@
                 </button>
                 <button class="btn btn-primary" onclick="window.location.href='/editor'">
                     <i class="fas fa-code"></i> Editor
-                </button>
-                <button class="btn btn-outline" onclick="refreshResurse()" id="refresh-btn">
-                    <i class="fas fa-sync-alt"></i> Reîmprospătează
                 </button>
             </div>
         </header>
@@ -714,6 +740,11 @@
                     </button>
                 </div>
 
+                <div id="upload-indicator" class="uploading-indicator">
+                    <i class="fas fa-spinner fa-spin-custom"></i>
+                    <span>Se încarcă resursa...</span>
+                </div>
+
                 <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin-top:1rem;">
                     <button class="btn btn-success" onclick="uploadResource()" id="upload-btn">
                         <i class="fas fa-cloud-upload-alt"></i> Încarcă resursa
@@ -782,7 +813,7 @@
                 <span style="font-size:0.8rem; font-weight:400; color:var(--text-secondary); margin-left:0.5rem;" id="resurse-count">(0 resurse)</span>
             </div>
             <div id="loading-resurse" class="loading-spinner" style="display:none;">
-                <i class="fas fa-spinner fa-spin"></i>
+                <i class="fas fa-spinner fa-spin-custom"></i>
                 <p>Se încarcă resursele...</p>
             </div>
             <div class="resource-grid" id="resource-grid"></div>
@@ -820,6 +851,7 @@
         let selectedFileSize = '';
         let currentPreviewBlobUrl = null;
         let isLoading = false;
+        let isUploading = false;
 
         // ============================================================
         // MAPA ICONIȚELOR
@@ -922,7 +954,7 @@
         }
 
         // ============================================================
-        // ÎNCARCĂ RESURSELE - DIRECT DIN SERVER
+        // ÎNCARCĂ RESURSELE - ASINCRON
         // ============================================================
         async function incarcaResurse() {
             if (isLoading) return;
@@ -933,7 +965,6 @@
             const grid = document.getElementById('resource-grid');
             
             loadingEl.style.display = 'block';
-            grid.innerHTML = '';
             
             try {
                 const headers = {};
@@ -941,21 +972,12 @@
                     headers['Authorization'] = `Bearer ${token}`;
                 }
                 
-                console.log('🔄 Încarc resurse de pe server...');
-                
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 10000);
-                
                 const response = await fetch('/api/resurse', {
-                    headers: headers,
-                    signal: controller.signal
+                    headers: headers
                 });
-                
-                clearTimeout(timeoutId);
                 
                 if (response.ok) {
                     const data = await response.json();
-                    console.log('📥 Date primite:', data);
                     
                     if (data.resurse && Array.isArray(data.resurse)) {
                         resurse = data.resurse;
@@ -964,10 +986,7 @@
                     } else {
                         resurse = [];
                     }
-                    
-                    console.log('✅ Resurse încărcate:', resurse.length);
                 } else {
-                    console.warn('⚠️ Status:', response.status);
                     resurse = [];
                 }
             } catch (error) {
@@ -979,26 +998,6 @@
             afiseazaResurse();
             actualizeazaStatistici();
             isLoading = false;
-        }
-
-        // ============================================================
-        // REÎMPROSPĂTEAZĂ
-        // ============================================================
-        async function refreshResurse() {
-            const btn = document.getElementById('refresh-btn');
-            if (btn) {
-                btn.disabled = true;
-                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Încarc...';
-            }
-            
-            await incarcaResurse();
-            
-            if (btn) {
-                btn.disabled = false;
-                btn.innerHTML = '<i class="fas fa-sync-alt"></i> Reîmprospătează';
-            }
-            
-            showToast('🔄 Resurse reîmprospătate!');
         }
 
         // ============================================================
@@ -1063,7 +1062,7 @@
         }
 
         // ============================================================
-        // ȘTERGE RESURSĂ - INSTANTANEU
+        // ȘTERGE RESURSĂ - INSTANTANEU (OPTIMISTIC UPDATE)
         // ============================================================
         async function stergeResursa(id) {
             if (!confirm('Sigur dorești să ștergi această resursă?')) return;
@@ -1074,32 +1073,43 @@
                 return; 
             }
             
+            // 1. OPTIMISTIC UPDATE - șterge instantaneu din UI
+            const card = document.querySelector(`.resource-card[data-id="${id}"]`);
+            if (card) {
+                card.classList.add('deleting');
+                card.style.opacity = '0.3';
+            }
+            
+            // Șterge din array-ul local
+            resurse = resurse.filter(r => r.id !== id);
+            afiseazaResurse();
+            actualizeazaStatistici();
+            
+            showToast('🗑️ Se șterge resursa...', 'warning');
+            
+            // 2. FACE REQUEST-UL ÎN FUNDAL
             try {
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 10000);
-                
                 const response = await fetch(`/api/resurse/${id}`, {
                     method: 'DELETE',
                     headers: {
                         'Authorization': `Bearer ${token}`,
                         'Content-Type': 'application/json'
-                    },
-                    signal: controller.signal
+                    }
                 });
-                
-                clearTimeout(timeoutId);
                 
                 if (response.ok) {
                     showToast('✅ Resursa a fost ștearsă!');
-                    // Reîncarcă instantaneu
+                    // Reîncarcă pentru sincronizare
                     await incarcaResurse();
                 } else {
-                    const data = await response.json().catch(() => ({}));
-                    showToast('⚠️ ' + (data.detail || 'Eroare la ștergere'), 'error');
+                    // Dacă a eșuat, reîncarcă pentru a restabili
+                    showToast('⚠️ Eroare la ștergere, reîncarc...', 'error');
+                    await incarcaResurse();
                 }
             } catch (error) {
                 console.error('❌ Eroare:', error);
-                showToast('⚠️ Eroare: ' + error.message, 'error');
+                showToast('⚠️ Eroare, reîncarc...', 'error');
+                await incarcaResurse();
             }
         }
 
@@ -1123,7 +1133,7 @@
 
             body.innerHTML = `
                 <div style="text-align:center;padding:2rem;">
-                    <i class="fas fa-spinner fa-spin" style="font-size:3rem;color:var(--primary);"></i>
+                    <i class="fas fa-spinner fa-spin-custom" style="font-size:3rem;color:var(--primary);"></i>
                     <p style="margin-top:1rem;color:var(--text-secondary);">Se încarcă fișierul...</p>
                 </div>
             `;
@@ -1321,7 +1331,7 @@
         }
 
         // ============================================================
-        // UPLOAD
+        // UPLOAD - INSTANTANEU (OPTIMISTIC UPDATE)
         // ============================================================
         function handleFile(file) {
             const validExts = ['pdf', 'jpg', 'jpeg', 'png', 'gif', 'txt', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'zip', 'cpp', 'c', 'html'];
@@ -1373,6 +1383,14 @@
                 return; 
             }
 
+            const btn = document.getElementById('upload-btn');
+            const indicator = document.getElementById('upload-indicator');
+            
+            // Arată loading
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin-custom"></i> Se încarcă...';
+            indicator.classList.add('active');
+
             const formData = new FormData();
             formData.append('titlu', titlu);
             formData.append('descriere', desc);
@@ -1380,22 +1398,12 @@
             formData.append('tip', tip);
             formData.append('file', selectedFile);
 
-            const btn = document.getElementById('upload-btn');
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Se încarcă...';
-
             try {
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 60000);
-                
                 const response = await fetch('/upload-resource', {
                     method: 'POST',
                     headers: { 'Authorization': `Bearer ${token}` },
-                    body: formData,
-                    signal: controller.signal
+                    body: formData
                 });
-                
-                clearTimeout(timeoutId);
 
                 if (!response.ok) {
                     const data = await response.json().catch(() => ({}));
@@ -1420,14 +1428,11 @@
                 
             } catch (error) {
                 console.error('❌ Upload error:', error);
-                if (error.name === 'AbortError') {
-                    showToast('⏱️ Timeout - încearcă din nou', 'warning');
-                } else {
-                    showToast('⚠️ Eroare: ' + error.message, 'error');
-                }
+                showToast('⚠️ Eroare: ' + error.message, 'error');
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = '<i class="fas fa-cloud-upload-alt"></i> Încarcă resursa';
+                indicator.classList.remove('active');
             }
         }
 
