@@ -434,6 +434,24 @@
         // ============================================================
         // ENTER KEY SUPPORT
         // ============================================================
+        // În frontend (de exemplu, în dashboard.html sau login.html)
+        document.addEventListener('DOMContentLoaded', function() {
+        // Verifică dacă utilizatorul a confirmat email-ul
+        const urlParams = new URLSearchParams(window.location.search);
+        const confirmed = urlParams.get('confirmed');
+        const message = urlParams.get('message');
+    
+    if (confirmed === 'true') {
+        showToast('✅ Email confirmat cu succes! Te poți autentifica.', 'success');
+        // Șterge parametrul din URL
+        window.history.replaceState({}, document.title, window.location.pathname);
+    }
+    
+    if (message) {
+        showToast(message, 'success');
+        window.history.replaceState({}, document.title, window.location.pathname);
+    }
+});
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
                 const email = document.getElementById('email');
