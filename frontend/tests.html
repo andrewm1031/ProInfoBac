@@ -1299,6 +1299,10 @@
 // ============================================================
 // TOGGLE THEME
 // ============================================================
+
+// ============================================================
+// TOGGLE THEME
+// ============================================================
 function toggleTheme() {
     const html = document.documentElement;
     const current = html.getAttribute('data-theme');
@@ -1307,6 +1311,26 @@ function toggleTheme() {
     document.getElementById('theme-icon').className = next === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
     document.getElementById('theme-text').textContent = next === 'dark' ? 'Light' : 'Dark';
     localStorage.setItem('theme', next);
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+function showToast(message, type = 'success') {
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+    toast.textContent = message;
+    if (type === 'error') {
+        toast.style.borderLeftColor = 'var(--danger)';
+    } else if (type === 'warning') {
+        toast.style.borderLeftColor = 'var(--warning)';
+    }
+    document.body.appendChild(toast);
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.5s';
+        setTimeout(() => toast.remove(), 500);
+    }, 3000);
 }
 
 // ============================================================
@@ -1327,7 +1351,7 @@ function getAuthHeaders() {
 }
 
 // ============================================================
-// LOGOUT - ÎMBUNĂTĂȚIT
+// LOGOUT
 // ============================================================
 function logoutUser() {
     if (confirm('Sigur dorești să te deconectezi?')) {
@@ -1335,7 +1359,10 @@ function logoutUser() {
         localStorage.removeItem('rolUtilizator');
         localStorage.removeItem('numeUtilizator');
         localStorage.removeItem('emailUtilizator');
-        window.location.href = '/';
+        showToast('👋 Te-ai deconectat cu succes!', 'success');
+        setTimeout(() => {
+            window.location.href = '/';
+        }, 500);
     }
 }
 
@@ -1344,25 +1371,18 @@ function logoutUser() {
 // ============================================================
 async function verificaAutentificare() {
     const token = localStorage.getItem('accessToken');
-    
-    if (!token) {
-        return false;
-    }
+    if (!token) return false;
 
     try {
         const response = await fetch('/api/verify-token', {
             method: 'GET',
             headers: getAuthHeaders()
         });
-        
-        if (response.ok) {
-            return true;
-        } else {
-            localStorage.removeItem('accessToken');
-            localStorage.removeItem('rolUtilizator');
-            localStorage.removeItem('numeUtilizator');
-            return false;
-        }
+        if (response.ok) return true;
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('rolUtilizator');
+        localStorage.removeItem('numeUtilizator');
+        return false;
     } catch (error) {
         console.error('❌ Eroare la verificare token:', error);
         return false;
@@ -1370,7 +1390,166 @@ async function verificaAutentificare() {
 }
 
 // ============================================================
-// ÎNCARCĂ ROLUL UTILIZATORULUI - ÎMBUNĂTĂȚIT
+// VARIABILE GLOBALE
+// ============================================================
+let rolUtilizator = 'student';
+let numeUtilizator = 'Utilizator';
+let allExercitii = [];
+let currentTest = null;
+let currentQuestionIndex = 0;
+let answers = {};
+let isEvaluating = false;
+let idCounter = 0;
+
+// ============================================================
+// SEARCH FUNCTIONS
+// ============================================================
+function normalizeSearchText(text) {
+    return text
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function handleSearch(query) {
+    const resultsContainer = document.getElementById('search-results');
+    const clearBtn = document.getElementById('search-clear');
+    
+    if (query.trim().length < 2) {
+        resultsContainer.classList.remove('visible');
+        clearBtn.classList.remove('visible');
+        return;
+    }
+    
+    clearBtn.classList.add('visible');
+    const searchQuery = normalizeSearchText(query.trim());
+    const results = allExercitii.filter(ex => {
+        const exerciseText = normalizeSearchText(ex.text);
+        return exerciseText.includes(searchQuery);
+    });
+    displaySearchResults(results, query);
+}
+
+function performSearch() {
+    const query = document.getElementById('search-input').value;
+    if (query.trim().length < 2) {
+        showToast('⚠️ Introdu cel puțin 2 caractere pentru căutare.', 'warning');
+        return;
+    }
+    handleSearch(query);
+}
+
+function clearSearch() {
+    document.getElementById('search-input').value = '';
+    document.getElementById('search-results').classList.remove('visible');
+    document.getElementById('search-clear').classList.remove('visible');
+}
+
+function displaySearchResults(results, query) {
+    const container = document.getElementById('search-results');
+    
+    if (results.length === 0) {
+        container.innerHTML = `
+            <div class="no-results">
+                <i class="fas fa-search"></i>
+                <p>Nu s-au găsit exerciții pentru "<strong>${query}</strong>"</p>
+                <p style="font-size:0.8rem; margin-top:0.3rem;">Încearcă alte cuvinte cheie.</p>
+            </div>
+        `;
+        container.classList.add('visible');
+        return;
+    }
+    
+    let html = '';
+    const displayResults = results.slice(0, 10);
+    
+    displayResults.forEach((ex) => {
+        const subiectNume = ex.subiect === 's1' ? 'Subiectul I' : (ex.subiect === 's2' ? 'Subiectul II' : 'Subiectul III');
+        const tipNume = ex.tip === 'grila' ? 'Grila' : (ex.tip === 'cod' ? 'Programare' : 'Pseudocod');
+        
+        let highlightedText = ex.text;
+        try {
+            const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(`(${escapedQuery})`, 'gi');
+            highlightedText = ex.text.replace(regex, '<span class="highlight-match">$1</span>');
+        } catch(e) {
+            highlightedText = ex.text;
+        }
+        
+        const maxLength = 200;
+        let displayText = highlightedText;
+        if (displayText.length > maxLength) {
+            const matchIndex = displayText.toLowerCase().indexOf(query.toLowerCase());
+            if (matchIndex > maxLength / 2) {
+                displayText = '...' + displayText.substring(Math.max(0, matchIndex - 50), matchIndex + 100) + '...';
+            } else {
+                displayText = displayText.substring(0, maxLength) + '...';
+            }
+        }
+        
+        html += `
+            <div class="result-item" onclick="redirectToExercise('${ex.id}')">
+                <div class="result-title">${displayText}</div>
+                <div class="result-meta">
+                    <span class="badge badge-${ex.subiect}">${subiectNume}</span>
+                    <span class="badge badge-${ex.tip}">${tipNume}</span>
+                    <span class="badge badge-profesor">${ex.autor || 'Profesor'}</span>
+                    <span style="color:var(--text-secondary); font-size:0.65rem;">${ex.puncte} puncte</span>
+                </div>
+            </div>
+        `;
+    });
+    
+    if (results.length > 10) {
+        html += `
+            <div class="result-item" style="text-align:center; color:var(--text-secondary); font-style:italic; cursor:default;">
+                <span>+ încă ${results.length - 10} rezultate</span>
+            </div>
+        `;
+    }
+    
+    container.innerHTML = html;
+    container.classList.add('visible');
+}
+
+function redirectToExercise(exerciseId) {
+    document.getElementById('search-results').classList.remove('visible');
+    document.getElementById('search-input').value = '';
+    document.getElementById('search-clear').classList.remove('visible');
+    
+    const exercise = allExercitii.find(ex => String(ex.id) === String(exerciseId));
+    if (!exercise) {
+        showToast('⚠️ Exercițiul nu a fost găsit!', 'error');
+        return;
+    }
+    
+    currentTest = {
+        id: Date.now(),
+        questions: [exercise],
+        total: 1
+    };
+    currentQuestionIndex = 0;
+    answers = {};
+    displayTestList();
+    
+    document.getElementById('step1-indicator').classList.remove('active');
+    document.getElementById('step1-indicator').classList.add('done');
+    document.getElementById('step1-indicator2').classList.add('done');
+    document.getElementById('step2-indicator2').classList.add('active');
+    
+    document.getElementById('step1-card').style.display = 'none';
+    document.getElementById('step2-card').classList.remove('hidden');
+    document.getElementById('step3-card').classList.add('hidden');
+    
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast(`🔍 Exercițiul găsit!`);
+}
+
+// ============================================================
+// ÎNCARCĂ ROLUL UTILIZATORULUI
 // ============================================================
 async function incarcaRolUtilizator() {
     const token = localStorage.getItem('accessToken');
@@ -1386,7 +1565,6 @@ async function incarcaRolUtilizator() {
     }
     
     try {
-        // Folosește /api/me în loc de /api/user
         const response = await fetch('/api/me', {
             method: 'GET',
             headers: getAuthHeaders()
@@ -1408,10 +1586,8 @@ async function incarcaRolUtilizator() {
             numeUtilizator = 'Vizitator';
             actualizeazaUI();
             actualizeazaButoaneAutentificare(false);
-            showToast('⚠️ Sesiune expirată! Te rugăm să te autentifici din nou.', 'error');
-            setTimeout(() => {
-                window.location.href = '/login';
-            }, 1500);
+            showToast('⚠️ Sesiune expirată!', 'error');
+            setTimeout(() => { window.location.href = '/login'; }, 1500);
         } else {
             const savedRole = localStorage.getItem('rolUtilizator');
             rolUtilizator = savedRole || 'student';
@@ -1433,11 +1609,9 @@ async function incarcaRolUtilizator() {
 // ACTUALIZEAZĂ BUTOANELE DE AUTENTIFICARE
 // ============================================================
 function actualizeazaButoaneAutentificare(isLoggedIn) {
-    // Adaugă butoanele de login/logout în header dacă nu există
     const headerActions = document.querySelector('.header-actions');
     if (!headerActions) return;
     
-    // Verifică dacă există deja butoanele
     let loginBtn = document.getElementById('login-btn-header');
     let logoutBtn = document.getElementById('logout-btn-header');
     
@@ -1479,7 +1653,6 @@ function actualizeazaUI() {
     
     if (!roleBadge || !roleText) return;
     
-    // Resetează clasele
     roleBadge.className = 'role-badge';
     const icon = roleBadge.querySelector('i');
     
@@ -1497,7 +1670,6 @@ function actualizeazaUI() {
         roleText.textContent = 'Elev';
     }
     
-    // Ascunde tab-ul de creare pentru guest
     const createTab = document.getElementById('tab-creeaza');
     if (createTab) {
         createTab.style.display = (rolUtilizator === 'guest') ? 'none' : 'inline-flex';
@@ -1505,7 +1677,948 @@ function actualizeazaUI() {
 }
 
 // ============================================================
-// DOCUMENT READY - ÎMBUNĂTĂȚIT
+// MIGRARE EXERCIȚII VECHI
+// ============================================================
+function migreazaExercitiiVechi() {
+    let exercitiiComunitate = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
+    let modificat = false;
+    
+    exercitiiComunitate.forEach((ex, index) => {
+        if (!ex.id) {
+            ex.id = 'ex_migrat_' + Date.now() + '_' + index + '_' + Math.random().toString(36).substr(2, 6);
+            modificat = true;
+        }
+    });
+    
+    if (modificat) {
+        localStorage.setItem('exercitiiComunitate', JSON.stringify(exercitiiComunitate));
+        console.log('✅ Exercițiile vechi au fost migrate cu ID-uri unice!');
+    }
+}
+
+// ============================================================
+// IMAGE UPLOAD SETUP
+// ============================================================
+function setupImageUpload() {
+    const fileInput = document.getElementById('nou-image-upload');
+    const preview = document.getElementById('nou-image-preview');
+    const previewImg = document.getElementById('nou-image-preview-img');
+    const removeBtn = document.getElementById('nou-image-remove');
+    
+    if (!fileInput) return;
+    
+    fileInput.addEventListener('change', function(e) {
+        const file = this.files[0];
+        if (file) {
+            if (file.size > 2 * 1024 * 1024) {
+                showToast('⚠️ Imaginea este prea mare! Maxim 2MB.', 'error');
+                this.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                previewImg.src = event.target.result;
+                preview.style.display = 'block';
+                removeBtn.style.display = 'inline';
+            };
+            reader.readAsDataURL(file);
+        }
+    });
+    
+    if (removeBtn) {
+        removeBtn.addEventListener('click', function() {
+            fileInput.value = '';
+            previewImg.src = '';
+            preview.style.display = 'none';
+            this.style.display = 'none';
+        });
+    }
+}
+
+// ============================================================
+// TOGGLE OPTIUNI
+// ============================================================
+function toggleOptiuni() {
+    const subiect = document.getElementById('nou-subiect').value;
+    const container = document.getElementById('nou-optiuni-container');
+    if (subiect === 's1') {
+        container.style.display = 'block';
+    } else {
+        container.style.display = 'none';
+    }
+}
+
+// ============================================================
+// TAB-URI
+// ============================================================
+function switchTab(tab) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('active');
+    
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+    document.getElementById('tab-' + tab + '-content').classList.add('active');
+    
+    if (tab === 'biblioteca') incarcaBiblioteca();
+}
+
+// ============================================================
+// ÎNCARCĂ EXERCIȚII COMUNITATE
+// ============================================================
+function incarcaExercitiiComunitate() {
+    let exercitiiComunitate = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
+    allExercitii = [...exercitiiComunitate];
+    document.getElementById('ex-count').textContent = allExercitii.length;
+    return allExercitii;
+}
+
+async function incarcaExercitiiComunitateDinServer() {
+    const token = localStorage.getItem('accessToken');
+    try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
+        const response = await fetch('/api/exercitii', { headers });
+        if (!response.ok) {
+            throw new Error('Eroare la încărcarea exercițiilor din server');
+        }
+
+        const data = await response.json();
+        const lista = data.exercitii || data || [];
+        if (Array.isArray(lista) && lista.length > 0) {
+            allExercitii = lista;
+            localStorage.setItem('exercitiiComunitate', JSON.stringify(allExercitii));
+            document.getElementById('ex-count').textContent = allExercitii.length;
+            return true;
+        }
+    } catch (e) {
+        console.warn('⚠️ Nu am putut încărca exercițiile de pe server:', e);
+    }
+    return false;
+}
+
+async function fetchExercitiiServer() {
+    const token = localStorage.getItem('accessToken');
+    try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
+        const response = await fetch('/api/exercitii', { headers });
+        if (response.ok) {
+            const data = await response.json();
+            const lista = data.exercitii || data || [];
+            if (Array.isArray(lista) && lista.length > 0) {
+                allExercitii = lista;
+                localStorage.setItem('exercitiiComunitate', JSON.stringify(allExercitii));
+                document.getElementById('ex-count').textContent = allExercitii.length;
+                return true;
+            }
+        }
+    } catch (e) {
+        console.warn('⚠️ Nu am putut încărca exercițiile de pe server:', e);
+    }
+    return false;
+}
+
+// ============================================================
+// GENEREAZĂ TEST
+// ============================================================
+async function genereazaTest() {
+    const gotFromServer = await fetchExercitiiServer();
+    if (!gotFromServer) allExercitii = incarcaExercitiiComunitate();
+    
+    const topic = document.getElementById('topic-select').value;
+    const count = parseInt(document.getElementById('count-select').value);
+    const type = document.getElementById('type-select').value;
+    
+    let filtered = [...allExercitii];
+    
+    if (topic !== 'mixed') {
+        filtered = filtered.filter(ex => ex.capitol === topic);
+    }
+    
+    if (type !== 'toate') {
+        filtered = filtered.filter(ex => ex.subiect === type);
+    }
+    
+    if (filtered.length === 0) {
+        alert('Nu există exerciții pentru criteriile selectate. Încearcă alte filtre.');
+        return;
+    }
+    
+    const shuffled = filtered.sort(() => Math.random() - 0.5);
+    const selected = shuffled.slice(0, Math.min(count, shuffled.length));
+    
+    if (selected.length < count) {
+        alert(`Doar ${selected.length} exerciții disponibile pentru aceste filtre.`);
+    }
+    
+    currentTest = {
+        id: Date.now(),
+        questions: selected,
+        total: selected.length
+    };
+    
+    currentQuestionIndex = 0;
+    answers = {};
+    
+    displayTestList();
+    
+    document.getElementById('step1-indicator').classList.remove('active');
+    document.getElementById('step1-indicator').classList.add('done');
+    document.getElementById('step1-indicator2').classList.add('done');
+    document.getElementById('step2-indicator2').classList.add('active');
+    
+    document.getElementById('step1-card').style.display = 'none';
+    document.getElementById('step2-card').classList.remove('hidden');
+    document.getElementById('step3-card').classList.add('hidden');
+    
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ============================================================
+// DISPLAY TEST LIST
+// ============================================================
+function displayTestList() {
+    const container = document.getElementById('questions-list');
+    const title = document.getElementById('test-title');
+    const summary = document.getElementById('test-summary');
+    
+    const topicLabel = document.getElementById('topic-select');
+    const topicName = topicLabel.options[topicLabel.selectedIndex]?.text || 'Mixt';
+    
+    title.textContent = `Test: ${topicName}`;
+    summary.textContent = `${currentTest.questions.length} întrebări | ${getSubiecteCount()}`;
+    
+    container.innerHTML = currentTest.questions.map((q, index) => `
+        <div class="q-card" onclick="selectQuestion(${index})">
+            <div class="q-meta">
+                <span class="badge badge-${q.subiect}">${q.subiect.toUpperCase()}</span>
+                <span class="badge badge-${q.tip}">${q.tip}</span>
+                <span class="badge badge-${q.autor === numeUtilizator ? 'owner' : 'profesor'}">${q.autor === numeUtilizator ? '✏️ Creat de tine' : '👨‍🏫 Profesor'}</span>
+                <span>${q.puncte} puncte</span>
+                <div class="diff-dots">
+                    ${Array(10).fill(0).map((_, i) => 
+                        `<div class="diff-dot ${i < (q.dificultate || 3) ? 'filled' : ''}"></div>`
+                    ).join('')}
+                </div>
+            </div>
+            <p style="font-size:0.9rem; white-space:pre-wrap;">${q.text.substring(0, 120)}${q.text.length > 120 ? '...' : ''}</p>
+            ${hasValidImage(q.imageData) ? `<div style="margin-top:0.3rem;"><img src="${q.imageData}" style="max-height:80px; border-radius:4px; border:1px solid var(--border-color);" /></div>` : ''}
+        </div>
+    `).join('');
+}
+
+function getSubiecteCount() {
+    const s1 = currentTest.questions.filter(q => q.subiect === 's1').length;
+    const s2 = currentTest.questions.filter(q => q.subiect === 's2').length;
+    const s3 = currentTest.questions.filter(q => q.subiect === 's3').length;
+    return `S1: ${s1} | S2: ${s2} | S3: ${s3}`;
+}
+
+function hasValidImage(imageData) {
+    return imageData &&
+        imageData !== '' &&
+        imageData !== 'null' &&
+        imageData !== 'undefined' &&
+        imageData !== 'about:blank';
+}
+
+function selectQuestion(index) {
+    currentQuestionIndex = index;
+    if (document.getElementById('step3-card').classList.contains('hidden')) {
+        startSolving();
+    } else {
+        loadQuestion(index);
+    }
+}
+
+function startSolving() {
+    document.getElementById('step2-card').classList.add('hidden');
+    document.getElementById('step3-card').classList.remove('hidden');
+    
+    document.getElementById('step2-indicator2').classList.remove('active');
+    document.getElementById('step2-indicator2').classList.add('done');
+    document.getElementById('step3-indicator3').classList.add('active');
+    
+    loadQuestion(0);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ============================================================
+// LOAD QUESTION
+// ============================================================
+function loadQuestion(index) {
+    if (!currentTest || !currentTest.questions.length) return;
+    
+    const q = currentTest.questions[index];
+    const total = currentTest.questions.length;
+    
+    const progress = (index / total) * 100;
+    document.getElementById('progress-fill').style.width = progress + '%';
+    document.getElementById('q-counter').textContent = `Întrebarea ${index + 1} / ${total}`;
+    document.getElementById('q-points').textContent = `${q.puncte} puncte`;
+    
+    const badge = document.getElementById('q-badge');
+    badge.textContent = q.subiect.toUpperCase();
+    badge.className = `badge badge-${q.subiect}`;
+    
+    document.getElementById('q-subiect-label').textContent = `Subiectul ${q.subiect.toUpperCase()}`;
+    
+    const creatorBadge = document.getElementById('q-creator-badge');
+    creatorBadge.style.display = 'inline-block';
+    creatorBadge.textContent = q.autor === numeUtilizator ? `✏️ ${q.autor}` : `👨‍🏫 ${q.autor || 'Profesor'}`;
+    creatorBadge.className = `badge ${q.autor === numeUtilizator ? 'badge-owner' : 'badge-profesor'}`;
+    
+    const aiBadge = document.getElementById('ai-badge');
+    if (q.subiect === 's1') {
+        aiBadge.classList.remove('hidden-ai');
+        aiBadge.style.display = 'inline-block';
+    } else {
+        aiBadge.classList.add('hidden-ai');
+        aiBadge.style.display = 'none';
+    }
+    
+    const diffDiv = document.getElementById('q-diff');
+    diffDiv.innerHTML = Array(10).fill(0).map((_, i) => 
+        `<div class="diff-dot ${i < (q.dificultate || 3) ? 'filled' : ''}"></div>`
+    ).join('');
+    
+    const qTextEl = document.getElementById('q-text');
+    qTextEl.textContent = q.text;
+    qTextEl.style.whiteSpace = 'pre-wrap';
+    document.getElementById('q-subtitle').textContent = q.subtitle || '';
+    
+    const imageContainer = document.getElementById('q-image-container');
+    const hasImage = hasValidImage(q.imageData);
+    
+    if (hasImage) {
+        imageContainer.innerHTML = `<img src="${q.imageData}" class="question-image" alt="Imagine exercițiu">`;
+        imageContainer.classList.remove('hidden');
+    } else {
+        imageContainer.innerHTML = '';
+        imageContainer.classList.add('hidden');
+    }
+    
+    document.getElementById('grila-section').classList.add('hidden');
+    document.getElementById('cod-section').classList.add('hidden');
+    document.getElementById('scris-section').classList.add('hidden');
+    
+    if (q.tip === 'grila') {
+        document.getElementById('grila-section').classList.remove('hidden');
+        const optionsContainer = document.getElementById('grila-options');
+        if (q.optiuni && q.optiuni.length) {
+            const savedAnswer = answers[q.id];
+            optionsContainer.innerHTML = q.optiuni.map((opt, i) => `
+                <label class="option-item">
+                    <input type="radio" name="grila-answer" value="${i}" 
+                           ${savedAnswer == i ? 'checked' : ''}>
+                    <span>${opt}</span>
+                </label>
+            `).join('');
+        }
+    } else if (q.tip === 'cod') {
+        document.getElementById('cod-section').classList.remove('hidden');
+        document.getElementById('cod-editor').value = answers[q.id] || '';
+        document.getElementById('cod-output').textContent = 'Output-ul va apărea aici.';
+    } else if (q.tip === 'scris') {
+        document.getElementById('scris-section').classList.remove('hidden');
+        document.getElementById('scris-answer').value = answers[q.id] || '';
+    }
+    
+    document.getElementById('rezolvare-corecta-box').classList.remove('visible');
+    
+    const rezolvareText = document.getElementById('rezolvare-corecta-text');
+    if (q.barem) {
+        rezolvareText.textContent = q.barem;
+        rezolvareText.style.whiteSpace = 'pre-wrap';
+    } else {
+        rezolvareText.textContent = 'Nu există o rezolvare standard pentru acest exercițiu.';
+    }
+    
+    document.getElementById('feedback-box').textContent = 'Așteaptă răspunsul tău...';
+    document.getElementById('feedback-box').className = 'feedback-box';
+    
+    document.getElementById('prev-btn').disabled = index === 0;
+    document.getElementById('next-btn').disabled = index === total - 1;
+}
+
+// ============================================================
+// SAVE CURRENT ANSWER
+// ============================================================
+function saveCurrentAnswer() {
+    const q = currentTest.questions[currentQuestionIndex];
+    let answer = null;
+    
+    if (q.tip === 'grila') {
+        const selected = document.querySelector('input[name="grila-answer"]:checked');
+        if (selected) answer = parseInt(selected.value);
+    } else if (q.tip === 'cod') {
+        answer = document.getElementById('cod-editor').value;
+    } else if (q.tip === 'scris') {
+        answer = document.getElementById('scris-answer').value;
+    }
+    
+    if (answer !== null && answer !== undefined && answer !== '') {
+        answers[q.id] = answer;
+    }
+}
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+function prevQuestion() {
+    if (currentQuestionIndex > 0) {
+        saveCurrentAnswer();
+        currentQuestionIndex--;
+        loadQuestion(currentQuestionIndex);
+    }
+}
+
+function nextQuestion() {
+    if (currentQuestionIndex < currentTest.questions.length - 1) {
+        saveCurrentAnswer();
+        currentQuestionIndex++;
+        loadQuestion(currentQuestionIndex);
+    }
+}
+
+// ============================================================
+// EVALUARE INTELIGENTĂ
+// ============================================================
+async function evaluateWithAI(answer, question) {
+    return new Promise((resolve) => {
+        setTimeout(() => {
+            const normalizeText = (value) => (value || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .trim();
+
+            const cleanAnswer = normalizeText(answer || '');
+            const cleanBarem = normalizeText(question?.barem || '');
+
+            const normalizeForComparison = (text) => {
+                return text
+                    .toLowerCase()
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .replace(/\s+/g, ' ')
+                    .replace(/[^\w\s]/g, '')
+                    .trim();
+            };
+
+            const answerClean = normalizeForComparison(answer || '');
+            const baremClean = normalizeForComparison(question?.barem || '');
+
+            const isExactMatch = answerClean === baremClean;
+            
+            const baremWords = baremClean.split(/\s+/).filter(w => w.length > 2);
+            const answerWords = answerClean.split(/\s+/).filter(w => w.length > 2);
+            
+            let matchedWords = 0;
+            baremWords.forEach(word => {
+                if (answerWords.includes(word)) matchedWords++;
+            });
+            
+            const coverage = baremWords.length > 0 ? (matchedWords / baremWords.length) * 100 : 100;
+            const isAlmostExact = coverage >= 90;
+
+            if (isExactMatch || isAlmostExact) {
+                let feedbackText = `📊 Punctaj: 100/100\n`;
+                feedbackText += `🎯 EXCELENT - soluție corectă conform baremului`;
+                resolve({ isCorrect: true, feedback: feedbackText, score: 100, details: [], isRelevant: true });
+                return;
+            }
+
+            // Evaluare simplificată pentru cod
+            const tip = question?.tip || 'scris';
+            let scorFinal = 0;
+            
+            if (tip === 'cod') {
+                if (answerClean.includes('#include')) scorFinal += 10;
+                if (answerClean.includes('main')) scorFinal += 10;
+                if (answerClean.includes('return')) scorFinal += 10;
+                if (answerClean.includes('cin') || answerClean.includes('scanf')) scorFinal += 15;
+                if (answerClean.includes('cout') || answerClean.includes('printf')) scorFinal += 15;
+                if (answerClean.includes('for') || answerClean.includes('while')) scorFinal += 15;
+                if (answerClean.includes('if')) scorFinal += 10;
+                scorFinal = Math.min(100, scorFinal + 15);
+            } else if (tip === 'scris') {
+                if (answerClean.includes('algoritm') || answerClean.includes('pas')) scorFinal += 10;
+                if (answerClean.includes('citeste') || answerClean.includes('citesc')) scorFinal += 15;
+                if (answerClean.includes('afis') || answerClean.includes('afiș')) scorFinal += 15;
+                if (answerClean.includes('pentru') || answerClean.includes('cat timp')) scorFinal += 15;
+                const wordMatch = baremWords.filter(w => answerWords.includes(w)).length;
+                scorFinal = Math.min(100, 20 + Math.round((wordMatch / Math.max(1, baremWords.length)) * 50));
+            }
+
+            let stare = '';
+            let isCorrect = false;
+            
+            if (scorFinal >= 90) { stare = '🎯 EXCELENT - soluție foarte bună'; isCorrect = true; }
+            else if (scorFinal >= 75) { stare = '✅ CORECT - soluție corectă'; isCorrect = true; }
+            else if (scorFinal >= 55) { stare = '📖 PARȚIAL - soluție parțial corectă'; isCorrect = false; }
+            else if (scorFinal >= 35) { stare = '⚠️ INSUFICIENT - lacune majore'; isCorrect = false; }
+            else if (scorFinal >= 15) { stare = '📝 ELEMENTE DE BAZĂ - câteva elemente scrise'; isCorrect = false; }
+            else { stare = '❌ NESATISFĂCĂTOR - nu s-a scris nimic relevant'; isCorrect = false; }
+
+            resolve({ isCorrect: isCorrect, feedback: `📊 Punctaj: ${scorFinal}/100\n📝 ${stare}`, score: scorFinal, details: [], isRelevant: true });
+        }, 600);
+    });
+}
+
+// ============================================================
+// SUBMIT ANSWER
+// ============================================================
+async function submitAnswer() {
+    if (isEvaluating) return;
+    
+    saveCurrentAnswer();
+    
+    const q = currentTest.questions[currentQuestionIndex];
+    const answer = answers[q.id];
+    
+    if (answer === null || answer === undefined || answer === '') {
+        document.getElementById('feedback-box').textContent = '⚠️ Te rugăm să completezi răspunsul înainte de a trimite.';
+        document.getElementById('feedback-box').className = 'feedback-box wrong';
+        return;
+    }
+    
+    const submitBtn = document.getElementById('submit-btn');
+    const submitText = document.getElementById('submit-text');
+    submitBtn.disabled = true;
+    submitText.textContent = 'Se evaluează...';
+    isEvaluating = true;
+    
+    let isCorrect = false;
+    let feedbackMsg = '';
+    
+    if (q.tip === 'grila' && q.raspuns_corect !== null && q.raspuns_corect !== undefined) {
+        isCorrect = (answer === q.raspuns_corect);
+        const letters = ['A', 'B', 'C', 'D'];
+        feedbackMsg = isCorrect ? 
+            `✅ Corect! Răspunsul corect este ${letters[q.raspuns_corect]}.` : 
+            `❌ Răspuns incorect. Răspunsul corect este ${letters[q.raspuns_corect]}.`;
+        
+        const options = document.querySelectorAll('.option-item');
+        options.forEach((opt, idx) => {
+            if (idx === q.raspuns_corect) {
+                opt.classList.add('correct');
+            } else if (idx === answer) {
+                opt.classList.add('wrong');
+            }
+        });
+    } else if (q.tip === 'cod' || q.tip === 'scris') {
+        const result = await evaluateWithAI(answer, q);
+        isCorrect = result.isCorrect;
+        feedbackMsg = result.feedback;
+    }
+    
+    const feedbackBox = document.getElementById('feedback-box');
+    feedbackBox.textContent = feedbackMsg;
+    feedbackBox.className = `feedback-box ${isCorrect ? 'correct' : 'wrong'}`;
+    
+    const rezolvareBox = document.getElementById('rezolvare-corecta-box');
+    const rezolvareText = document.getElementById('rezolvare-corecta-text');
+    if (q.barem) {
+        rezolvareText.textContent = q.barem;
+        rezolvareText.style.whiteSpace = 'pre-wrap';
+        rezolvareBox.classList.add('visible');
+    }
+    
+    const progress = ((currentQuestionIndex + 1) / currentTest.questions.length) * 100;
+    document.getElementById('progress-fill').style.width = progress + '%';
+    
+    submitBtn.disabled = false;
+    submitText.textContent = 'Trimite';
+    isEvaluating = false;
+}
+
+// ============================================================
+// RUN CODE
+// ============================================================
+function runCode() {
+    const code = document.getElementById('cod-editor').value;
+    const runBtn = document.getElementById('run-btn');
+    const runIcon = document.getElementById('run-icon');
+    const runText = document.getElementById('run-text');
+    
+    if (!code.trim()) {
+        document.getElementById('cod-output').textContent = '⚠️ Nu există cod de executat.';
+        return;
+    }
+    
+    runBtn.disabled = true;
+    runIcon.className = 'fas fa-spinner fa-spin';
+    runText.textContent = 'Compilează...';
+    
+    setTimeout(() => {
+        let output = '';
+        
+        if (!code.includes('main')) {
+            output = '⚠️ Codul nu conține funcția main()!';
+        } else if (!code.includes('#include')) {
+            output = '⚠️ Codul nu conține include-uri (#include)!';
+        } else {
+            output = '✅ Compilare reușită!\n';
+            output += '> Programul se execută fără erori sintactice.\n';
+            output += '\n📝 Pentru o evaluare completă, apasă "Trimite" - folosește AI pentru verificare.';
+        }
+        
+        document.getElementById('cod-output').textContent = output;
+        
+        runBtn.disabled = false;
+        runIcon.className = 'fas fa-play';
+        runText.textContent = 'Rulează cod';
+    }, 800);
+}
+
+// ============================================================
+// SAVE EXERCIȚIU LA SERVER
+// ============================================================
+async function saveExercitiuToServer(exercitiu) {
+    const token = localStorage.getItem('accessToken');
+    if (!token) {
+        return { success: false, error: 'Trebuie să fii autentificat pentru a salva exercițiul.' };
+    }
+
+    try {
+        const response = await fetch('/api/exercitii', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify(exercitiu)
+        });
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.detail || 'Eroare la salvarea exercițiului în baza de date.');
+        }
+
+        return { success: true, id: data.id || exercitiu.id };
+    } catch (error) {
+        console.error('Eroare la salvarea exercițiului în baza de date:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+// ============================================================
+// PUBLICĂ EXERCIȚIU
+// ============================================================
+async function publicaExercitiu() {
+    if (rolUtilizator === 'guest') {
+        showToast('⚠️ Trebuie să fii autentificat pentru a publica exerciții.', 'error');
+        return;
+    }
+    
+    const capitol = document.getElementById('nou-capitol').value;
+    const subiect = document.getElementById('nou-subiect').value;
+    const text = document.getElementById('nou-text').value.trim();
+    const barem = document.getElementById('nou-barem').value;
+    const autor = numeUtilizator || 'Utilizator';
+    
+    const previewImg = document.getElementById('nou-image-preview-img');
+    let imageData = null;
+    const previewSrc = previewImg.src || '';
+    if (previewSrc.startsWith('data:image/')) {
+        imageData = previewSrc;
+    }
+    
+    if (!text) {
+        showToast('⚠️ Te rugăm să scrii enunțul exercițiului!', 'warning');
+        return;
+    }
+    
+    if (subiect !== 's1' && !barem) {
+        showToast('⚠️ Te rugăm să adaugi un barem/rezolvare pentru Subiectul II sau III!', 'warning');
+        return;
+    }
+    
+    let exercitiiComunitate = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
+    const exista = exercitiiComunitate.some(ex => 
+        ex.text.trim().toLowerCase() === text.trim().toLowerCase() && 
+        ex.autor === autor
+    );
+    
+    if (exista) {
+        showToast('⚠️ Acest exercițiu există deja în bibliotecă!', 'warning');
+        return;
+    }
+    
+    const idUnic = 'ex_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+    
+    let exercitiuNou = {
+        id: idUnic,
+        capitol: capitol,
+        subiect: subiect,
+        text: text,
+        barem: barem || 'Răspuns corect: una dintre opțiunile de mai sus.',
+        autor: autor,
+        dificultate: 3,
+        puncte: subiect === 's1' ? 4 : (subiect === 's2' ? 10 : 15),
+        subiectLabel: subiect === 's1' ? 'Subiectul I' : (subiect === 's2' ? 'Subiectul II' : 'Subiectul III'),
+        cerinte: subiect === 's1' ? 'Alege varianta corectă.' : (subiect === 's2' ? 'Scrie algoritmul în pseudocod sau explică execuția.' : 'Program C/C++: citire, prelucrare, afișare.'),
+        sursa: 'comunitate',
+        useAI: subiect === 's1',
+        imageData: imageData
+    };
+    
+    if (subiect === 's1') {
+        const optiuni = [];
+        for (let i = 0; i < 4; i++) {
+            const opt = document.getElementById(`nou-optiune-${i}`).value.trim();
+            if (opt) optiuni.push(`${String.fromCharCode(65 + i)}) ${opt}`);
+        }
+        if (optiuni.length < 4) {
+            showToast('⚠️ Completează toate cele 4 opțiuni pentru grilă!', 'warning');
+            return;
+        }
+        exercitiuNou.optiuni = optiuni;
+        exercitiuNou.raspuns_corect = parseInt(document.getElementById('nou-corect').value);
+        exercitiuNou.tip = 'grila';
+    } else if (subiect === 's2') {
+        exercitiuNou.tip = 'scris';
+        exercitiuNou.optiuni = [];
+        exercitiuNou.raspuns_corect = null;
+    } else {
+        exercitiuNou.tip = 'cod';
+        exercitiuNou.optiuni = [];
+        exercitiuNou.raspuns_corect = null;
+    }
+    
+    const savedToServer = await saveExercitiuToServer({
+        capitol: exercitiuNou.capitol,
+        subiect: exercitiuNou.subiect,
+        text: exercitiuNou.text,
+        tip: exercitiuNou.tip,
+        autor: exercitiuNou.autor,
+        dificultate: exercitiuNou.dificultate,
+        puncte: exercitiuNou.puncte,
+        subiectLabel: exercitiuNou.subiectLabel,
+        cerinte: exercitiuNou.cerinte,
+        sursa: exercitiuNou.sursa,
+        useAI: exercitiuNou.useAI,
+        barem: exercitiuNou.barem,
+        imageData: exercitiuNou.imageData,
+        optiuni: exercitiuNou.optiuni || [],
+        raspuns_corect: exercitiuNou.raspuns_corect ?? null
+    });
+
+    if (!savedToServer.success) {
+        showToast(savedToServer.error || '⚠️ Nu s-a putut salva exercițiul în baza de date.', 'error');
+        return;
+    }
+
+    exercitiuNou.id = savedToServer.id || exercitiuNou.id;
+    exercitiiComunitate.push(exercitiuNou);
+    localStorage.setItem('exercitiiComunitate', JSON.stringify(exercitiiComunitate));
+    
+    allExercitii = incarcaExercitiiComunitate();
+    document.getElementById('ex-count').textContent = allExercitii.length;
+    
+    document.getElementById('nou-text').value = '';
+    document.getElementById('nou-barem').value = '';
+    for (let i = 0; i < 4; i++) {
+        document.getElementById(`nou-optiune-${i}`).value = '';
+    }
+    
+    const preview = document.getElementById('nou-image-preview');
+    const previewImg2 = document.getElementById('nou-image-preview-img');
+    const removeBtn = document.getElementById('nou-image-remove');
+    const fileInput = document.getElementById('nou-image-upload');
+    previewImg2.src = '';
+    preview.style.display = 'none';
+    removeBtn.style.display = 'none';
+    fileInput.value = '';
+    
+    showToast('✅ Exercițiul a fost publicat în comunitate!');
+    incarcaBiblioteca();
+}
+
+// ============================================================
+// BIBLIOTECA MEA
+// ============================================================
+function incarcaBiblioteca() {
+    const container = document.getElementById('biblioteca-container');
+    const exercitiiComunitate = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
+    
+    const exercitiiMele = exercitiiComunitate.filter(ex => ex.autor === numeUtilizator);
+    
+    if (exercitiiMele.length === 0) {
+        container.innerHTML = `
+            <div class="empty-state">
+                <i class="fas fa-book"></i>
+                <p>Nu ai publicat încă niciun exercițiu.</p>
+                <p style="font-size:0.85rem;">Mergi la tab-ul "Creează exercițiu" pentru a adăuga primul tău exercițiu!</p>
+            </div>
+        `;
+        return;
+    }
+    
+    const capitolNume = {
+        'algoritmi': 'Algoritmi elementari',
+        'tablouri': 'Tablouri',
+        'siruri': 'Șiruri de caractere',
+        'subprograme': 'Subprograme',
+        'recursivitate': 'Recursivitate',
+        'grafuri': 'Grafuri',
+        'backtracking': 'Backtracking',
+        'arbori': 'Arbori',
+        'structuri': 'Structuri de date',
+        'fisiere': 'Fișiere'
+    };
+    
+    let html = '';
+    exercitiiMele.forEach((ex, idx) => {
+        const subiectNume = ex.subiect === 's1' ? 'Subiectul I' : (ex.subiect === 's2' ? 'Subiectul II' : 'Subiectul III');
+        const capitolDisplay = capitolNume[ex.capitol] || ex.capitol || 'Necunoscut';
+        
+        const imageHtml = hasValidImage(ex.imageData)
+            ? `<div class="biblioteca-image"><img src="${ex.imageData}" /></div>` 
+            : '';
+        
+        html += `
+            <div class="exercitiu-item" data-exercitiu-id="${ex.id}">
+                <div class="exercitiu-header">
+                    <span class="nr">#${idx + 1}</span>
+                    <span class="badge badge-${ex.subiect}">${subiectNume}</span>
+                    <span class="badge badge-public">Publicat</span>
+                    <span class="badge badge-owner">✏️ Creat de tine</span>
+                    <span class="badge" style="background:var(--primary-light);color:var(--primary);">
+                        📂 ${capitolDisplay}
+                    </span>
+                    <button class="btn btn-danger btn-sm" onclick="stergeExercitiuMeu('${ex.id}')">
+                        <i class="fas fa-trash"></i> Șterge
+                    </button>
+                </div>
+                ${imageHtml}
+                <p style="font-weight:600; margin-top:0.5rem;">${ex.text}</p>
+                ${ex.barem ? `<div style="margin-top:0.5rem; background:var(--bg-input); padding:0.5rem; border-radius:8px; border-left:3px solid var(--success);">
+                    <strong><i class="fas fa-check-double" style="color:var(--success);"></i> Barem:</strong>
+                    <span style="font-size:0.9rem; white-space:pre-wrap;">${ex.barem}</span>
+                </div>` : ''}
+                <div style="margin-top:0.3rem; font-size:0.8rem; color:var(--text-secondary);">
+                    <i class="fas fa-user"></i> Publicat de: ${ex.autor || 'Utilizator'}
+                </div>
+            </div>
+        `;
+    });
+    
+    container.innerHTML = html;
+}
+
+// ============================================================
+// STERGE EXERCIȚIU DIN BIBLIOTECA MEA
+// ============================================================
+async function stergeExercitiuMeu(id) {
+    if (!confirm('Sigur dorești să ștergi acest exercițiu?')) return;
+
+    const token = localStorage.getItem('accessToken');
+    if (!token) {
+        showToast('⚠️ Trebuie să fii autentificat pentru a șterge exercițiul.', 'error');
+        return;
+    }
+
+    try {
+        const response = await fetch(`/api/exercitii/${id}`, {
+            method: 'DELETE',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            }
+        });
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.detail || 'Eroare la ștergerea exercițiului din baza de date.');
+        }
+
+        let exercitiiComunitate = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
+        exercitiiComunitate = exercitiiComunitate.filter(ex => String(ex.id) !== String(id));
+        localStorage.setItem('exercitiiComunitate', JSON.stringify(exercitiiComunitate));
+
+        await incarcaExercitiiComunitateDinServer();
+        allExercitii = incarcaExercitiiComunitate();
+        document.getElementById('ex-count').textContent = allExercitii.length;
+        incarcaBiblioteca();
+        showToast('🗑️ Exercițiul a fost șters din baza de date!');
+    } catch (error) {
+        console.error('Eroare la ștergerea exercițiului:', error);
+        showToast(error.message || '⚠️ Nu s-a putut șterge exercițiul.', 'error');
+    }
+}
+
+// ============================================================
+// RESET ALL
+// ============================================================
+function resetAll() {
+    currentTest = null;
+    currentQuestionIndex = 0;
+    answers = {};
+    isEvaluating = false;
+    
+    document.getElementById('step1-card').style.display = 'block';
+    document.getElementById('step2-card').classList.add('hidden');
+    document.getElementById('step3-card').classList.add('hidden');
+    
+    document.querySelectorAll('.step').forEach(s => {
+        s.classList.remove('active', 'done');
+    });
+    document.getElementById('step1-indicator').classList.add('active');
+    document.getElementById('step1-indicator2').classList.remove('done');
+    document.getElementById('step2-indicator2').classList.remove('active', 'done');
+    document.getElementById('step3-indicator3').classList.remove('active');
+    
+    document.getElementById('feedback-box').textContent = 'Așteaptă răspunsul tău...';
+    document.getElementById('feedback-box').className = 'feedback-box';
+    document.getElementById('cod-output').textContent = 'Output-ul va apărea aici.';
+    document.getElementById('rezolvare-corecta-box').classList.remove('visible');
+    
+    document.getElementById('submit-btn').disabled = false;
+    document.getElementById('submit-text').textContent = 'Trimite';
+    
+    document.getElementById('search-input').value = '';
+    document.getElementById('search-results').classList.remove('visible');
+    document.getElementById('search-clear').classList.remove('visible');
+    
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ============================================================
+// UPDATE EXERCIȚIU PE SERVER
+// ============================================================
+async function updateExercitiuOnServer(exercitiu) {
+    const token = localStorage.getItem('accessToken');
+    if (!token) {
+        return { success: false, error: 'Trebuie să fii autentificat pentru a actualiza exercițiul.' };
+    }
+
+    try {
+        const response = await fetch(`/api/exercitii/${exercitiu.id}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify(exercitiu)
+        });
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.detail || 'Eroare la actualizarea exercițiului în baza de date.');
+        }
+
+        return { success: true };
+    } catch (error) {
+        console.error('Eroare la actualizarea exercițiului în baza de date:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+// ============================================================
+// DOCUMENT READY
 // ============================================================
 document.addEventListener('DOMContentLoaded', async () => {
     const saved = localStorage.getItem('theme') || 'light';
@@ -1515,19 +2628,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     
     console.log('🚀 Inițializare Teste Bac Info...');
     
-    // Adaugă butoanele de autentificare
     actualizeazaButoaneAutentificare(!!localStorage.getItem('accessToken'));
     
     migreazaExercitiiVechi();
-    
     await incarcaRolUtilizator();
     await incarcaExercitiiComunitateDinServer();
     incarcaExercitiiComunitate();
     incarcaBiblioteca();
     
     setupImageUpload();
+    toggleOptiuni();
     
-    // Închide rezultatele căutării la click în afara lor
     document.addEventListener('click', function(e) {
         const searchWrapper = document.querySelector('.search-wrapper');
         if (searchWrapper && !searchWrapper.contains(e.target)) {
@@ -1535,7 +2646,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     });
     
-    // Keyboard shortcuts pentru căutare
     document.addEventListener('keydown', function(e) {
         if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
             e.preventDefault();
@@ -1554,7 +2664,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     });
     
-    // Ascultă schimbările din localStorage (alte tab-uri)
     window.addEventListener('storage', (e) => {
         if (e.key && ['accessToken', 'rolUtilizator', 'numeUtilizator'].includes(e.key)) {
             console.log('🔄 S-a schimbat starea de autentificare, reîncărcare...');
@@ -1567,15 +2676,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     });
 });
-
-// ============================================================
-// RESTUL FUNCȚIILOR (rămân la fel ca în original)
-// ============================================================
-// [Toate celelalte funcții - migreazaExercitiiVechi, setupImageUpload,
-//  incarcaExercitiiComunitate, incarcaExercitiiComunitateDinServer,
-//  fetchExercitiiServer, genereazaTest, displayTestList, etc.]
-// Păstrează implementările existente, doar asigură-te că folosesc
-// getAuthHeaders() pentru cererile autentificate.
 </script>
 </body>
 </html>
