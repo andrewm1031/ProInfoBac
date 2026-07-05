@@ -17,7 +17,6 @@ import base64
 from datetime import datetime, timedelta
 import jwt
 from io import BytesIO
-from typing import Optional
 import smtplib
 from email.message import EmailMessage
 from urllib.parse import quote_plus
@@ -46,7 +45,10 @@ app.add_middleware(
     expose_headers=["*"],
 )
 
-app.mount("/static", StaticFiles(directory=BASE_DIR / "frontend"), name="static")
+# Mount static files if directory exists
+static_dir = BASE_DIR / "frontend"
+if static_dir.exists():
+    app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
 # ============================================================
 # SUPABASE
@@ -89,7 +91,6 @@ def create_reset_token(data: dict):
     to_encode.update({"exp": expire, "scope": "reset_password"})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
-
 def verify_reset_token(token: str):
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
@@ -101,7 +102,6 @@ def verify_reset_token(token: str):
     except jwt.PyJWTError:
         raise HTTPException(status_code=400, detail="Token invalid sau corupt.")
 
-
 def send_password_reset_email(email: str, reset_url: str):
     smtp_host = os.getenv("SMTP_HOST")
     smtp_port = int(os.getenv("SMTP_PORT", "587"))
@@ -110,7 +110,8 @@ def send_password_reset_email(email: str, reset_url: str):
     from_email = os.getenv("EMAIL_FROM", smtp_user)
 
     if not smtp_host or not smtp_user or not smtp_password:
-        raise HTTPException(status_code=500, detail="SMTP nu este configurat. Setează SMTP_HOST, SMTP_USER și SMTP_PASSWORD.")
+        print(f"⚠️ SMTP neconfigurat. Link resetare: {reset_url}")
+        raise HTTPException(status_code=500, detail="SMTP nu este configurat.")
 
     message = EmailMessage()
     message["Subject"] = "Resetare parolă ProInfoBAC"
@@ -123,13 +124,15 @@ def send_password_reset_email(email: str, reset_url: str):
         server.login(smtp_user, smtp_password)
         server.send_message(message)
 
-
 def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    if not credentials or not credentials.credentials:
+        raise HTTPException(status_code=401, detail="Token lipsă")
     try:
         return jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token expirat")
     except jwt.PyJWTError:
-        raise HTTPException(status_code=401, detail="Token invalid sau expirat")
-
+        raise HTTPException(status_code=401, detail="Token invalid")
 
 def verify_token_optional(credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)):
     if not credentials or not credentials.credentials:
@@ -211,21 +214,27 @@ class ExercitiuUpdate(BaseModel):
 # ============================================================
 def get_mime_type(filename: str) -> str:
     ext = os.path.splitext(filename)[1].lower()
-    return {
+    mime_types = {
         ".pdf": "application/pdf",
         ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
         ".png": "image/png", ".gif": "image/gif",
         ".txt": "text/plain", ".cpp": "text/plain",
         ".c": "text/plain", ".py": "text/plain",
         ".js": "text/plain", ".html": "text/html",
-    }.get(ext, "application/octet-stream")
+        ".doc": "application/msword",
+        ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ".ppt": "application/vnd.ms-powerpoint",
+        ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        ".xls": "application/vnd.ms-excel",
+        ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ".zip": "application/zip"
+    }
+    return mime_types.get(ext, "application/octet-stream")
 
-# ============================================================
 # ============================================================
 # ENDPOINT-URI PENTRU EXERCIȚII
 # ============================================================
 
-# 1. GET /api/exercitii - Returnează toate exercițiile
 @app.get("/api/exercitii")
 async def get_exercitii(
     payload: Optional[dict] = Depends(verify_token_optional),
@@ -274,8 +283,6 @@ async def get_exercitii(
         print(f"❌ Eroare la preluarea exercițiilor: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
-# 2. POST /api/exercitii - Salvează un exercițiu nou
 @app.post("/api/exercitii")
 async def create_exercitiu(
     exercitiu: ExercitiuCreate,
@@ -324,8 +331,6 @@ async def create_exercitiu(
         print(f"❌ Eroare la crearea exercițiului: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
-# 3. GET /api/exercitii/{ex_id} - Returnează un exercițiu specific
 @app.get("/api/exercitii/{ex_id}")
 async def get_exercitiu_by_id(
     ex_id: int,
@@ -364,8 +369,6 @@ async def get_exercitiu_by_id(
         print(f"❌ Eroare la preluarea exercițiului: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
-# 4. PUT /api/exercitii/{ex_id} - Actualizează un exercițiu
 @app.put("/api/exercitii/{ex_id}")
 async def update_exercitiu(
     ex_id: int,
@@ -413,7 +416,7 @@ async def update_exercitiu(
         if not update_data:
             raise HTTPException(status_code=400, detail="Niciun câmp de actualizat!")
         
-        response = db.table("exercitii").update(update_data).eq("id", ex_id).execute()
+        db.table("exercitii").update(update_data).eq("id", ex_id).execute()
         
         return {"message": "Exercițiu actualizat cu succes!"}
         
@@ -423,8 +426,6 @@ async def update_exercitiu(
         print(f"❌ Eroare la actualizarea exercițiului: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
-# 5. DELETE /api/exercitii/{ex_id} - Șterge un exercițiu
 @app.delete("/api/exercitii/{ex_id}")
 async def delete_exercitiu(
     ex_id: int,
@@ -452,8 +453,6 @@ async def delete_exercitiu(
         print(f"❌ Eroare la ștergerea exercițiului: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
-# 6. POST /api/exercitii/sync - Sincronizează mai multe exerciții
 @app.post("/api/exercitii/sync")
 async def sync_exercitii(
     exercitii: List[ExercitiuCreate],
@@ -506,12 +505,10 @@ async def sync_exercitii(
         print(f"❌ Eroare la sincronizare: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
 # ============================================================
 # ENDPOINT-URI PENTRU RESURSE
 # ============================================================
 
-# 1. UPLOAD RESURSĂ
 @app.post("/upload-resource")
 async def upload_resource(
     titlu: str = Form(...),
@@ -538,10 +535,9 @@ async def upload_resource(
     if len(content) > 10 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="Fișierul este prea mare! Maxim 10 MB.")
  
-    # Încearcă să salveze în Storage
     file_url = None
     storage_path = None
- 
+
     try:
         unique_name = f"{uuid.uuid4()}{ext}"
         mime = get_mime_type(file.filename)
@@ -560,7 +556,6 @@ async def upload_resource(
     except Exception as e:
         print(f"⚠️ Storage eșuat ({type(e).__name__}): {e}")
 
-    # Pregătește datele pentru baza de date
     resource_data = {
         "titlu": titlu,
         "descriere": descriere or "",
@@ -601,8 +596,6 @@ async def upload_resource(
         print(f"❌ DB error: {type(e).__name__}: {e}")
         raise HTTPException(status_code=500, detail=f"Eroare DB: {str(e)}")
 
-
-# 2. LISTEAZĂ RESURSE
 @app.get("/api/resurse")
 async def get_resurse(payload: Optional[dict] = Depends(verify_token_optional)):
     db = get_supabase()
@@ -611,7 +604,6 @@ async def get_resurse(payload: Optional[dict] = Depends(verify_token_optional)):
             "id, titlu, descriere, capitol, tip, original_name, file_url, storage_path, dimensiune, uploaded_by, vizualizari, uploaded_at"
         ).order("uploaded_at", desc=True).execute()
         
-        # Verifică dacă răspunsul conține date
         resurse = response.data or []
         print(f"📊 Returnate {len(resurse)} resurse")
         
@@ -626,11 +618,8 @@ async def get_resurse(payload: Optional[dict] = Depends(verify_token_optional)):
         print(f"❌ Eroare la preluarea resurselor: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
-# 3. GET RESOURCE URL
 @app.get("/api/resurse/{file_id}/url")
 async def get_resource_url(file_id: int, payload: Optional[dict] = Depends(verify_token_optional)):
-    """Returnează URL-ul direct către fișierul din Storage"""
     db = get_supabase()
     try:
         response = db.table("resources").select("file_url, file_data, original_name, tip, vizualizari").eq("id", file_id).execute()
@@ -639,7 +628,6 @@ async def get_resource_url(file_id: int, payload: Optional[dict] = Depends(verif
         
         r = response.data[0]
         
-        # Incrementează vizualizările
         try:
             current_views = r.get("vizualizari", 0)
             db.table("resources").update({"vizualizari": current_views + 1}).eq("id", file_id).execute()
@@ -670,8 +658,6 @@ async def get_resource_url(file_id: int, payload: Optional[dict] = Depends(verif
         print(f"❌ Eroare la obținerea URL-ului: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
-# 4. ȘTERGE RESURSĂ
 @app.delete("/api/resurse/{file_id}")
 async def delete_resource(file_id: int, payload: dict = Depends(verify_token)):
     if payload.get("role") != "teacher":
@@ -679,14 +665,12 @@ async def delete_resource(file_id: int, payload: dict = Depends(verify_token)):
 
     db = get_supabase()
     try:
-        # Verifică dacă resursa există
         check = db.table("resources").select("id, storage_path, file_url").eq("id", file_id).execute()
         if not check.data:
             raise HTTPException(status_code=404, detail="Resursa nu a fost găsită")
 
         storage_path = check.data[0].get("storage_path")
 
-        # Șterge din Storage dacă există
         if storage_path:
             try:
                 db.storage.from_(STORAGE_BUCKET).remove([storage_path])
@@ -694,7 +678,6 @@ async def delete_resource(file_id: int, payload: dict = Depends(verify_token)):
             except Exception as e:
                 print(f"⚠️ Eroare la ștergerea din Storage: {e}")
 
-        # Șterge din baza de date
         db.table("resources").delete().eq("id", file_id).execute()
         print(f"🗑️ Șters din DB: {file_id}")
         
@@ -706,8 +689,6 @@ async def delete_resource(file_id: int, payload: dict = Depends(verify_token)):
         print(f"❌ Eroare la ștergerea resursei: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
-# 5. DOWNLOAD / PREVIEW
 @app.get("/download-resource/{file_id}")
 async def download_resource(file_id: int, payload: Optional[dict] = Depends(verify_token_optional)):
     db = get_supabase()
@@ -720,7 +701,6 @@ async def download_resource(file_id: int, payload: Optional[dict] = Depends(veri
 
     r = resource.data[0]
     
-    # Incrementează vizualizările
     try:
         current_views = r.get("vizualizari", 0)
         db.table("resources").update({"vizualizari": current_views + 1}).eq("id", file_id).execute()
@@ -749,11 +729,8 @@ async def download_resource(file_id: int, payload: Optional[dict] = Depends(veri
     else:
         raise HTTPException(status_code=404, detail="Fișierul nu a fost găsit")
 
-
-# 6. DOWNLOAD DIRECT - FĂRĂ AUTENTIFICARE (CU TOKEN)
 @app.get("/download-resource-direct/{file_id}")
 async def download_resource_direct(file_id: int, token: str = None):
-    """Descarcă resursa direct - poate fi folosit fără autentificare cu token"""
     if token:
         try:
             jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
@@ -796,27 +773,25 @@ async def download_resource_direct(file_id: int, token: str = None):
     else:
         raise HTTPException(status_code=404, detail="Fișierul nu a fost găsit")
 
-
 # ============================================================
-# TEST ENDPOINT-URI PENTRU RESURSE
+# TEST ENDPOINT-URI
 # ============================================================
 
 @app.get("/api/test-resources")
 async def test_resources(payload: dict = Depends(verify_token)):
     db = get_supabase()
     try:
-        response = db.table("resources").select("count").limit(0).execute()
-        return {"status": "✅ Tabela resources există", "message": "OK"}
+        response = db.table("resources").select("count").limit(1).execute()
+        return {"status": "✅ Tabela resources există", "message": "OK", "data": response.data}
     except Exception as e:
         error_msg = str(e)
         if "does not exist" in error_msg:
             return {
                 "status": "❌ Tabela nu există", 
                 "error": error_msg, 
-                "solution": "Creează tabela resources în Supabase cu SQL: CREATE TABLE resources (id SERIAL PRIMARY KEY, titlu TEXT, descriere TEXT, capitol TEXT, tip TEXT, original_name TEXT, dimensiune INTEGER, file_url TEXT, storage_path TEXT, file_data TEXT, uploaded_by TEXT, vizualizari INTEGER DEFAULT 0, uploaded_at TIMESTAMP DEFAULT NOW());"
+                "solution": "Creează tabela resources în Supabase"
             }
         return {"status": "⚠️ Altă eroare", "error": error_msg}
-
 
 @app.get("/api/test-storage")
 async def test_storage(payload: dict = Depends(verify_token)):
@@ -835,12 +810,10 @@ async def test_storage(payload: dict = Depends(verify_token)):
             return {
                 "status": "⚠️ Bucket nu există", 
                 "bucket": STORAGE_BUCKET,
-                "available_buckets": bucket_names,
-                "solution": f"Creează bucket-ul '{STORAGE_BUCKET}' în Supabase Storage (public)"
+                "available_buckets": bucket_names
             }
     except Exception as e:
         return {"status": "❌ Eroare", "error": str(e)}
-
 
 # ============================================================
 # COMPILE COD C++
@@ -942,10 +915,9 @@ def register_user(user: UserRegister):
     if user.role not in ["student", "teacher"]:
         raise HTTPException(status_code=400, detail="Rolul trebuie sa fie 'student' sau 'teacher'!")
     try:
-        if db.table("users").select("id").eq("email", user.email).execute().data:
+        existing = db.table("users").select("id").eq("email", user.email).execute()
+        if existing.data:
             raise HTTPException(status_code=400, detail="Acest email este deja înregistrat!")
-        
-        from datetime import datetime
         
         response = db.table("users").insert({
             "email": user.email, 
@@ -987,9 +959,8 @@ def request_password_reset(data: PasswordResetRequest, request: Request):
         try:
             send_password_reset_email(user["email"], reset_url)
             return {"status": "success", "message": "Dacă există contul, vei primi un email cu instrucțiuni."}
-        except HTTPException as email_error:
-            print(f"⚠️ Reset password failed: {email_error.detail}")
-            print(f"Link resetare: {reset_url}")
+        except HTTPException:
+            print(f"⚠️ SMTP neconfigurat. Link resetare: {reset_url}")
             return {"status": "success", "message": "SMTP neconfigurat. Folosește link-ul din server log pentru resetare."}
     except HTTPException:
         raise
@@ -1021,7 +992,7 @@ def get_question_bank() -> List[dict]:
         {"id": 1, "category": "Vectori și tablouri", "difficulty": 3, "exercise_type": "cod",
          "question": "Scrie un program care citește un număr natural n și n elemente ale unui vector, apoi afișează elementele în ordine inversă.",
          "hint": "Folosește un tablou static de dimensiune suficientă și parcurge-l de la sfârșit spre început.",
-         "code_stub": "#include <iostream>\nusing namespace std;\nint main() {\n    int n;\n    cin >> n;\n    int a[1000];\n    for (int i = 0; i < n; i++) {\n        cin >> a[i];\n    }\n    // afișează elementele în ordine inversă\n    return 0;\n}\n",
+         "code_stub": "#include <iostream>\nusing namespace std;\nint main() {\n    int n;\n    cin >> n;\n    int a[1000];\n    for (int i = 0; i < n; i++) {\n        cin >> a[i];\n    }\n    return 0;\n}\n",
          "answer": "Citești n, construiești vectorul și afișezi de la n-1 la 0."},
         {"id": 2, "category": "Șiruri de caractere", "difficulty": 4, "exercise_type": "grila",
          "question": "Care este valoarea afișată: string s = \"abc\"; cout << s.size();",
@@ -1074,7 +1045,7 @@ async def generate_test(request: TestRequest):
                     if (not request.category or request.category.lower() in q["category"].lower())
                     and request.min_difficulty <= q["difficulty"] <= request.max_difficulty
                     and q["exercise_type"] in selected_types]
-        questions = filtered or fallback
+        questions = filtered if filtered else fallback
     
     formatted_questions = []
     for q in questions:
@@ -1118,29 +1089,88 @@ def generate_meeting_link(request: MeetingRequest):
 # PAGINI HTML
 # ============================================================
 @app.get("/")
-def serve_root(): return FileResponse(BASE_DIR / "frontend" / "dashboard.html")
+def serve_root():
+    file_path = BASE_DIR / "frontend" / "dashboard.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    return {"message": "Frontend not found"}
+
 @app.get("/login")
-def serve_login(): return FileResponse(BASE_DIR / "frontend" / "index.html")
+def serve_login():
+    file_path = BASE_DIR / "frontend" / "index.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    return {"message": "Frontend not found"}
+
 @app.get("/signup")
-def serve_signup(): return FileResponse(BASE_DIR / "frontend" / "register.html")
+def serve_signup():
+    file_path = BASE_DIR / "frontend" / "register.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    return {"message": "Frontend not found"}
+
 @app.get("/forgot-password")
-def serve_forgot_password(): return FileResponse(BASE_DIR / "frontend" / "forgot-password.html")
+def serve_forgot_password():
+    file_path = BASE_DIR / "frontend" / "forgot-password.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    return {"message": "Frontend not found"}
+
 @app.get("/reset-password")
-def serve_reset_password(): return FileResponse(BASE_DIR / "frontend" / "reset-password.html")
+def serve_reset_password():
+    file_path = BASE_DIR / "frontend" / "reset-password.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    return {"message": "Frontend not found"}
+
 @app.get("/dashboard")
-def serve_dashboard(): return FileResponse(BASE_DIR / "frontend" / "dashboard.html")
+def serve_dashboard():
+    file_path = BASE_DIR / "frontend" / "dashboard.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    return {"message": "Frontend not found"}
+
 @app.get("/editor")
-def serve_editor(): return FileResponse(BASE_DIR / "frontend" / "editor.html")
+def serve_editor():
+    file_path = BASE_DIR / "frontend" / "editor.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    return {"message": "Frontend not found"}
+
 @app.get("/meeting")
-def serve_meeting_page(): return FileResponse(BASE_DIR / "frontend" / "meeting.html")
+def serve_meeting_page():
+    file_path = BASE_DIR / "frontend" / "meeting.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    return {"message": "Frontend not found"}
+
 @app.get("/tests")
-def serve_tests(): return FileResponse(BASE_DIR / "frontend" / "tests.html")
+def serve_tests():
+    file_path = BASE_DIR / "frontend" / "tests.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    return {"message": "Frontend not found"}
+
 @app.get("/creator")
-def serve_creator(): return FileResponse(BASE_DIR / "frontend" / "creator.html")
+def serve_creator():
+    file_path = BASE_DIR / "frontend" / "creator.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    return {"message": "Frontend not found"}
+
 @app.get("/resurse")
-def serve_resurse(): return FileResponse(BASE_DIR / "frontend" / "resurse.html")
+def serve_resurse():
+    file_path = BASE_DIR / "frontend" / "resurse.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    return {"message": "Frontend not found"}
+
 @app.get("/profile")
-def serve_profile(): return FileResponse(BASE_DIR / "frontend" / "profile.html")
+def serve_profile():
+    file_path = BASE_DIR / "frontend" / "profile.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    return {"message": "Frontend not found"}
 
 # ============================================================
 # VERIFY TOKEN
@@ -1185,8 +1215,8 @@ async def debug_token(token: str = None):
 async def test_exercitii(payload: dict = Depends(verify_token)):
     db = get_supabase()
     try:
-        response = db.table("exercitii").select("count").limit(0).execute()
-        return {"status": "✅ Tabela există", "message": "OK"}
+        response = db.table("exercitii").select("count").limit(1).execute()
+        return {"status": "✅ Tabela există", "message": "OK", "data": response.data}
     except Exception as e:
         error_msg = str(e)
         if "does not exist" in error_msg:
