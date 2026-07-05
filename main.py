@@ -1216,6 +1216,13 @@ def serve_root():
         return FileResponse(file_path)
     return {"message": "Frontend not found"}
 
+@app.get("/login")
+def serve_login():
+    file_path = BASE_DIR / "frontend" / "index.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    return {"message": "Frontend not found"}
+
 @app.get("/signup")
 def serve_signup():
     file_path = BASE_DIR / "frontend" / "register.html"
