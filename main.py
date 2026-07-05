@@ -222,7 +222,7 @@ def get_mime_type(filename: str) -> str:
 
 # ============================================================
 # ============================================================
-# ENDPOINT-URI PENTRU EXERCIȚII - NOI
+# ENDPOINT-URI PENTRU EXERCIȚII
 # ============================================================
 
 # 1. GET /api/exercitii - Returnează toate exercițiile
@@ -283,15 +283,12 @@ async def create_exercitiu(
 ):
     db = get_supabase()
     try:
-        # Setează autorul
         autor = exercitiu.autor or payload.get("email", "").split('@')[0]
         
-        # Verifică dacă exercițiul există deja
         check = db.table("exercitii").select("id").eq("text", exercitiu.text).eq("autor", autor).execute()
         if check.data:
             raise HTTPException(status_code=409, detail="Exercițiul există deja!")
         
-        # Pregătește datele pentru inserare
         data = {
             "capitol": exercitiu.capitol,
             "subiect": exercitiu.subiect,
@@ -377,7 +374,6 @@ async def update_exercitiu(
 ):
     db = get_supabase()
     try:
-        # Verifică dacă exercițiul există
         check = db.table("exercitii").select("autor").eq("id", ex_id).execute()
         if not check.data:
             raise HTTPException(status_code=404, detail="Exercițiu negăsit!")
@@ -385,11 +381,9 @@ async def update_exercitiu(
         autor = check.data[0].get('autor')
         current_user = payload.get("email", "").split('@')[0]
         
-        # Verifică permisiunile
         if autor != current_user and payload.get("role") != "teacher":
             raise HTTPException(status_code=403, detail="Nu ai permisiunea să editezi acest exercițiu!")
         
-        # Construiește datele de actualizare
         update_data = {}
         if exercitiu.capitol is not None:
             update_data["capitol"] = exercitiu.capitol
@@ -438,7 +432,6 @@ async def delete_exercitiu(
 ):
     db = get_supabase()
     try:
-        # Verifică dacă exercițiul există
         check = db.table("exercitii").select("autor").eq("id", ex_id).execute()
         if not check.data:
             raise HTTPException(status_code=404, detail="Exercițiu negăsit!")
@@ -446,7 +439,6 @@ async def delete_exercitiu(
         autor = check.data[0].get('autor')
         current_user = payload.get("email", "").split('@')[0]
         
-        # Verifică permisiunile
         if autor != current_user and payload.get("role") != "teacher":
             raise HTTPException(status_code=403, detail="Nu ai permisiunea să ștergi acest exercițiu!")
         
@@ -474,16 +466,13 @@ async def sync_exercitii(
         existente = 0
         
         for ex in exercitii:
-            # Setează autorul
             ex_autor = ex.autor or autor
             
-            # Verifică dacă există
             check = db.table("exercitii").select("id").eq("text", ex.text).eq("autor", ex_autor).execute()
             if check.data:
                 existente += 1
                 continue
             
-            # Inserează
             data = {
                 "capitol": ex.capitol,
                 "subiect": ex.subiect,
@@ -519,8 +508,10 @@ async def sync_exercitii(
 
 
 # ============================================================
-# UPLOAD RESURSĂ
+# ENDPOINT-URI PENTRU RESURSE
 # ============================================================
+
+# 1. UPLOAD RESURSĂ
 @app.post("/upload-resource")
 async def upload_resource(
     titlu: str = Form(...),
@@ -547,6 +538,7 @@ async def upload_resource(
     if len(content) > 10 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="Fișierul este prea mare! Maxim 10 MB.")
  
+    # Încearcă să salveze în Storage
     file_url = None
     storage_path = None
  
@@ -568,6 +560,7 @@ async def upload_resource(
     except Exception as e:
         print(f"⚠️ Storage eșuat ({type(e).__name__}): {e}")
 
+    # Pregătește datele pentru baza de date
     resource_data = {
         "titlu": titlu,
         "descriere": descriere or "",
@@ -608,9 +601,8 @@ async def upload_resource(
         print(f"❌ DB error: {type(e).__name__}: {e}")
         raise HTTPException(status_code=500, detail=f"Eroare DB: {str(e)}")
 
-# ============================================================
-# LISTEAZĂ RESURSE
-# ============================================================
+
+# 2. LISTEAZĂ RESURSE
 @app.get("/api/resurse")
 async def get_resurse(payload: Optional[dict] = Depends(verify_token_optional)):
     db = get_supabase()
@@ -619,19 +611,23 @@ async def get_resurse(payload: Optional[dict] = Depends(verify_token_optional)):
             "id, titlu, descriere, capitol, tip, original_name, file_url, storage_path, dimensiune, uploaded_by, vizualizari, uploaded_at"
         ).order("uploaded_at", desc=True).execute()
         
+        # Verifică dacă răspunsul conține date
+        resurse = response.data or []
+        print(f"📊 Returnate {len(resurse)} resurse")
+        
         return JSONResponse(
-            content={"resurse": response.data or []},
+            content={"resurse": resurse},
             headers={
                 "Cache-Control": "private, max-age=300",
                 "CDN-Cache-Control": "public, max-age=300"
             }
         )
     except Exception as e:
+        print(f"❌ Eroare la preluarea resurselor: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-# ============================================================
-# GET RESOURCE URL
-# ============================================================
+
+# 3. GET RESOURCE URL
 @app.get("/api/resurse/{file_id}/url")
 async def get_resource_url(file_id: int, payload: Optional[dict] = Depends(verify_token_optional)):
     """Returnează URL-ul direct către fișierul din Storage"""
@@ -671,11 +667,11 @@ async def get_resource_url(file_id: int, payload: Optional[dict] = Depends(verif
     except HTTPException:
         raise
     except Exception as e:
+        print(f"❌ Eroare la obținerea URL-ului: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-# ============================================================
-# ȘTERGE RESURSĂ
-# ============================================================
+
+# 4. ȘTERGE RESURSĂ
 @app.delete("/api/resurse/{file_id}")
 async def delete_resource(file_id: int, payload: dict = Depends(verify_token)):
     if payload.get("role") != "teacher":
@@ -683,29 +679,35 @@ async def delete_resource(file_id: int, payload: dict = Depends(verify_token)):
 
     db = get_supabase()
     try:
-        check = db.table("resources").select("id, storage_path").eq("id", file_id).execute()
+        # Verifică dacă resursa există
+        check = db.table("resources").select("id, storage_path, file_url").eq("id", file_id).execute()
         if not check.data:
             raise HTTPException(status_code=404, detail="Resursa nu a fost găsită")
 
         storage_path = check.data[0].get("storage_path")
 
+        # Șterge din Storage dacă există
         if storage_path:
             try:
                 db.storage.from_(STORAGE_BUCKET).remove([storage_path])
+                print(f"🗑️ Șters din Storage: {storage_path}")
             except Exception as e:
                 print(f"⚠️ Eroare la ștergerea din Storage: {e}")
 
+        # Șterge din baza de date
         db.table("resources").delete().eq("id", file_id).execute()
+        print(f"🗑️ Șters din DB: {file_id}")
+        
         return {"status": "success", "message": "Resursa a fost ștearsă"}
 
     except HTTPException:
         raise
     except Exception as e:
+        print(f"❌ Eroare la ștergerea resursei: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-# ============================================================
-# DOWNLOAD / PREVIEW
-# ============================================================
+
+# 5. DOWNLOAD / PREVIEW
 @app.get("/download-resource/{file_id}")
 async def download_resource(file_id: int, payload: Optional[dict] = Depends(verify_token_optional)):
     db = get_supabase()
@@ -747,9 +749,8 @@ async def download_resource(file_id: int, payload: Optional[dict] = Depends(veri
     else:
         raise HTTPException(status_code=404, detail="Fișierul nu a fost găsit")
 
-# ============================================================
-# DOWNLOAD DIRECT - FĂRĂ AUTENTIFICARE (CU TOKEN)
-# ============================================================
+
+# 6. DOWNLOAD DIRECT - FĂRĂ AUTENTIFICARE (CU TOKEN)
 @app.get("/download-resource-direct/{file_id}")
 async def download_resource_direct(file_id: int, token: str = None):
     """Descarcă resursa direct - poate fi folosit fără autentificare cu token"""
@@ -794,6 +795,52 @@ async def download_resource_direct(file_id: int, token: str = None):
         )
     else:
         raise HTTPException(status_code=404, detail="Fișierul nu a fost găsit")
+
+
+# ============================================================
+# TEST ENDPOINT-URI PENTRU RESURSE
+# ============================================================
+
+@app.get("/api/test-resources")
+async def test_resources(payload: dict = Depends(verify_token)):
+    db = get_supabase()
+    try:
+        response = db.table("resources").select("count").limit(0).execute()
+        return {"status": "✅ Tabela resources există", "message": "OK"}
+    except Exception as e:
+        error_msg = str(e)
+        if "does not exist" in error_msg:
+            return {
+                "status": "❌ Tabela nu există", 
+                "error": error_msg, 
+                "solution": "Creează tabela resources în Supabase cu SQL: CREATE TABLE resources (id SERIAL PRIMARY KEY, titlu TEXT, descriere TEXT, capitol TEXT, tip TEXT, original_name TEXT, dimensiune INTEGER, file_url TEXT, storage_path TEXT, file_data TEXT, uploaded_by TEXT, vizualizari INTEGER DEFAULT 0, uploaded_at TIMESTAMP DEFAULT NOW());"
+            }
+        return {"status": "⚠️ Altă eroare", "error": error_msg}
+
+
+@app.get("/api/test-storage")
+async def test_storage(payload: dict = Depends(verify_token)):
+    try:
+        db = get_supabase()
+        buckets = db.storage.list_buckets()
+        bucket_names = [b.get('name') for b in buckets]
+        
+        if STORAGE_BUCKET in bucket_names:
+            return {
+                "status": "✅ Bucket există", 
+                "bucket": STORAGE_BUCKET,
+                "buckets": bucket_names
+            }
+        else:
+            return {
+                "status": "⚠️ Bucket nu există", 
+                "bucket": STORAGE_BUCKET,
+                "available_buckets": bucket_names,
+                "solution": f"Creează bucket-ul '{STORAGE_BUCKET}' în Supabase Storage (public)"
+            }
+    except Exception as e:
+        return {"status": "❌ Eroare", "error": str(e)}
+
 
 # ============================================================
 # COMPILE COD C++
@@ -1000,22 +1047,16 @@ async def generate_test(request: TestRequest):
     db = get_supabase()
     
     try:
-        # ÎNCEARCĂ SĂ PREIA EXERCIȚIILE DIN BAZA DE DATE
         query = db.table("exercitii").select("*")
         
-        # Filtrează după capitol dacă este specificat
         if request.category and request.category != "":
             query = query.eq("capitol", request.category)
         
-        # Filtrează după tip (grila, cod, scris)
         if selected_types:
             query = query.in_("tip", selected_types)
         
-        # Filtrează după dificultate
         query = query.gte("dificultate", request.min_difficulty).lte("dificultate", request.max_difficulty)
-        
-        # Limitează numărul de întrebări
-        query = query.limit(request.count * 2)  # Luăm mai multe pentru a avea de unde alege
+        query = query.limit(request.count * 2)
         
         response = query.execute()
         questions = response.data or []
@@ -1026,7 +1067,6 @@ async def generate_test(request: TestRequest):
         print(f"⚠️ Eroare la preluarea exercițiilor din baza de date: {e}")
         questions = []
     
-    # Dacă nu sunt exerciții în baza de date, folosește fallback-ul
     if not questions:
         print("⚠️ Folosesc fallback-ul cu exerciții hardcodate")
         fallback = get_question_bank()
@@ -1036,12 +1076,9 @@ async def generate_test(request: TestRequest):
                     and q["exercise_type"] in selected_types]
         questions = filtered or fallback
     
-    # Transformă exercițiile din baza de date în formatul așteptat de frontend
     formatted_questions = []
     for q in questions:
-        # Verifică dacă este din baza de date (are câmpul 'text') sau din fallback (are 'question')
         if 'text' in q:
-            # Este din baza de date
             formatted_q = {
                 'id': q.get('id'),
                 'question': q.get('text'),
@@ -1056,17 +1093,15 @@ async def generate_test(request: TestRequest):
             }
             formatted_questions.append(formatted_q)
         else:
-            # Este din fallback (are 'question')
             formatted_questions.append(q)
     
-    # Amestecă întrebările dacă se dorește
     if request.randomize:
         random.shuffle(formatted_questions)
     
-    # Limitează la numărul cerut
     formatted_questions = formatted_questions[:max(1, min(request.count, len(formatted_questions)))]
     
     return {"questions": formatted_questions, "count": len(formatted_questions)}
+
 # ============================================================
 # MEETING
 # ============================================================
@@ -1150,7 +1185,6 @@ async def debug_token(token: str = None):
 async def test_exercitii(payload: dict = Depends(verify_token)):
     db = get_supabase()
     try:
-        # Verifică dacă tabela există
         response = db.table("exercitii").select("count").limit(0).execute()
         return {"status": "✅ Tabela există", "message": "OK"}
     except Exception as e:
@@ -1158,47 +1192,7 @@ async def test_exercitii(payload: dict = Depends(verify_token)):
         if "does not exist" in error_msg:
             return {"status": "❌ Tabela nu există", "error": error_msg}
         return {"status": "⚠️ Altă eroare", "error": error_msg}
-    
-    
-# ============================================================
-# VERIFICĂ RESURSE - ENDPOINT DE TEST
-# ============================================================
-@app.get("/api/test-resources")
-async def test_resources(payload: dict = Depends(verify_token)):
-    db = get_supabase()
-    try:
-        # Verifică dacă tabela există
-        response = db.table("resources").select("count").limit(0).execute()
-        return {"status": "✅ Tabela resources există", "message": "OK"}
-    except Exception as e:
-        error_msg = str(e)
-        if "does not exist" in error_msg:
-            return {"status": "❌ Tabela nu există", "error": error_msg, "solution": "Creează tabela resources în Supabase"}
-        return {"status": "⚠️ Altă eroare", "error": error_msg}
-    
-@app.get("/api/test-storage")
-async def test_storage(payload: dict = Depends(verify_token)):
-    try:
-        db = get_supabase()
-        # Verifică dacă bucket-ul există
-        buckets = db.storage.list_buckets()
-        bucket_names = [b.get('name') for b in buckets]
-        
-        if STORAGE_BUCKET in bucket_names:
-            return {
-                "status": "✅ Bucket există", 
-                "bucket": STORAGE_BUCKET,
-                "buckets": bucket_names
-            }
-        else:
-            return {
-                "status": "⚠️ Bucket nu există", 
-                "bucket": STORAGE_BUCKET,
-                "available_buckets": bucket_names,
-                "solution": f"Creează bucket-ul '{STORAGE_BUCKET}' în Supabase Storage"
-            }
-    except Exception as e:
-        return {"status": "❌ Eroare", "error": str(e)}
+
 # ============================================================
 # RUN
 # ============================================================
