@@ -900,38 +900,10 @@ def get_user(payload: dict = Depends(verify_token)):
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
-    
-@app.post("/login")
-def login_user(login: UserLogin):
-    db = get_supabase()
-    try:
-        response = db.table("users").select("*").eq("email", login.email).eq("password_hash", login.password).execute()
-        if not response.data:
-            raise HTTPException(status_code=401, detail="Email sau parola incorecte!")
-        user = response.data[0]
-        token = create_access_token({
-            "sub": str(user["id"]), 
-            "email": user["email"], 
-            "role": user.get("role", "student")
-        })
-        return {
-            "status": "success", 
-            "message": "Autentificare reușită!", 
-            "access_token": token,
-            "token_type": "bearer", 
-            "user": {
-                "id": user["id"], 
-                "email": user["email"], 
-                "role": user.get("role")
-            }
-        }
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/register")
 async def register_user(user: UserRegister):
+    db = get_supabase()
     if user.role not in ["student", "teacher"]:
         raise HTTPException(status_code=400, detail="Rolul trebuie sa fie 'student' sau 'teacher'!")
     
@@ -974,8 +946,57 @@ async def register_user(user: UserRegister):
         }
         
     except Exception as e:
-        print(f"❌ Eroare: {e}")
+        print(f"❌ Eroare la înregistrare: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/login")
+async def login_user(login: UserLogin):
+    db = get_supabase()
+    try:
+        # Autentificare prin Supabase Auth
+        auth_response = supabase.auth.sign_in_with_password({
+            "email": login.email,
+            "password": login.password
+        })
+        
+        if not auth_response.user:
+            raise HTTPException(status_code=401, detail="Email sau parola incorecte!")
+        
+        # Obține rolul din metadata
+        user_metadata = auth_response.user.user_metadata or {}
+        role = user_metadata.get("role", "student")
+        
+        # Dacă nu găsești rolul în metadata, caută în tabela users
+        if not role:
+            try:
+                user_data = db.table("users").select("role").eq("id", auth_response.user.id).execute()
+                if user_data.data:
+                    role = user_data.data[0].get("role", "student")
+            except:
+                pass
+        
+        # Generează token-ul tău JWT
+        token = create_access_token({
+            "sub": str(auth_response.user.id),
+            "email": auth_response.user.email,
+            "role": role
+        })
+        
+        return {
+            "status": "success",
+            "message": "Autentificare reușită!",
+            "access_token": token,
+            "token_type": "bearer",
+            "user": {
+                "id": auth_response.user.id,
+                "email": auth_response.user.email,
+                "role": role
+            }
+        }
+        
+    except Exception as e:
+        print(f"❌ Eroare la login: {e}")
+        raise HTTPException(status_code=401, detail="Email sau parola incorecte!")
 
 @app.post("/request-password-reset")
 def request_password_reset(data: PasswordResetRequest, request: Request):
@@ -1012,6 +1033,75 @@ def reset_password(data: ResetPasswordData):
         raise HTTPException(status_code=500, detail="Nu am putut actualiza parola.")
     except HTTPException:
         raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+# ============================================================
+# ADMIN - MIGRARE UTILIZATORI
+# ============================================================
+@app.post("/admin/migrate-users")
+async def migrate_users_to_auth(payload: dict = Depends(verify_token)):
+    # Doar profesorii pot face asta
+    if payload.get("role") != "teacher":
+        raise HTTPException(status_code=403, detail="Nu ai permisiunea!")
+    
+    db = get_supabase()
+    try:
+        # Ia toți utilizatorii din tabela users
+        users = db.table("users").select("*").execute()
+        
+        migrated = 0
+        errors = []
+        
+        for user in users.data:
+            try:
+                # Încearcă să îi creeze în Auth
+                auth_response = supabase.auth.admin.create_user({
+                    "email": user["email"],
+                    "password": user["password_hash"],
+                    "email_confirm": True,
+                    "user_metadata": {
+                        "role": user.get("role", "student"),
+                        "name": user.get("name", user["email"].split('@')[0])
+                    }
+                })
+                migrated += 1
+                print(f"✅ Migrat: {user['email']}")
+            except Exception as e:
+                error_msg = str(e)
+                if "already exists" in error_msg.lower():
+                    print(f"⚠️ Utilizatorul {user['email']} există deja în Auth")
+                else:
+                    errors.append(f"{user['email']}: {error_msg}")
+                    print(f"❌ Eroare la migrare {user['email']}: {e}")
+        
+        return {
+            "status": "success",
+            "message": f"Migrați {migrated} utilizatori",
+            "migrated": migrated,
+            "errors": errors,
+            "total": len(users.data)
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+# ============================================================
+# ADMIN - VIZUALIZARE UTILIZATORI
+# ============================================================
+@app.get("/api/admin/users")
+async def admin_get_users(payload: dict = Depends(verify_token)):
+    # Doar profesorii pot vedea utilizatorii
+    if payload.get("role") != "teacher":
+        raise HTTPException(status_code=403, detail="Nu ai permisiunea!")
+    
+    db = get_supabase()
+    try:
+        response = db.table("users").select("id, email, role, name, created_at").order("created_at", desc=True).execute()
+        return {
+            "users": response.data,
+            "total": len(response.data)
+        }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -1125,54 +1215,6 @@ def serve_root():
     if file_path.exists():
         return FileResponse(file_path)
     return {"message": "Frontend not found"}
-
-@app.post("/login")
-async def login_user(login: UserLogin):
-    try:
-        # Autentificare prin Supabase Auth
-        auth_response = supabase.auth.sign_in_with_password({
-            "email": login.email,
-            "password": login.password
-        })
-        
-        if not auth_response.user:
-            raise HTTPException(status_code=401, detail="Email sau parola incorecte!")
-        
-        # Obține rolul din metadata sau din tabela users
-        user_metadata = auth_response.user.user_metadata or {}
-        role = user_metadata.get("role", "student")
-        
-        # Dacă nu găsești rolul în metadata, caută în tabela users
-        if not role:
-            try:
-                user_data = db.table("users").select("role").eq("id", auth_response.user.id).execute()
-                if user_data.data:
-                    role = user_data.data[0].get("role", "student")
-            except:
-                pass
-        
-        # Generează token-ul tău JWT
-        token = create_access_token({
-            "sub": str(auth_response.user.id),
-            "email": auth_response.user.email,
-            "role": role
-        })
-        
-        return {
-            "status": "success",
-            "message": "Autentificare reușită!",
-            "access_token": token,
-            "token_type": "bearer",
-            "user": {
-                "id": auth_response.user.id,
-                "email": auth_response.user.email,
-                "role": role
-            }
-        }
-        
-    except Exception as e:
-        print(f"❌ Eroare la login: {e}")
-        raise HTTPException(status_code=401, detail="Email sau parola incorecte!")
 
 @app.get("/signup")
 def serve_signup():
@@ -1295,47 +1337,9 @@ async def test_exercitii(payload: dict = Depends(verify_token)):
             return {"status": "❌ Tabela nu există", "error": error_msg}
         return {"status": "⚠️ Altă eroare", "error": error_msg}
 
-@app.post("/admin/migrate-users")
-async def migrate_users_to_auth(payload: dict = Depends(verify_token)):
-    # Doar admin/teacher pot face asta
-    if payload.get("role") != "teacher":
-        raise HTTPException(status_code=403, detail="Nu ai permisiunea!")
-    
-    db = get_supabase()
-    try:
-        # Ia toți utilizatorii din tabela users
-        users = db.table("users").select("*").execute()
-        
-        migrated = 0
-        for user in users.data:
-            try:
-                # Încearcă să îi creeze în Auth
-                auth_response = supabase.auth.admin.create_user({
-                    "email": user["email"],
-                    "password": user["password_hash"],
-                    "email_confirm": True,
-                    "user_metadata": {
-                        "role": user.get("role", "student"),
-                        "name": user.get("name", user["email"].split('@')[0])
-                    }
-                })
-                migrated += 1
-                print(f"✅ Migrat: {user['email']}")
-            except Exception as e:
-                print(f"⚠️ Eroare la migrare {user['email']}: {e}")
-        
-        return {
-            "status": "success", 
-            "message": f"Migrați {migrated} utilizatori",
-            "migrated": migrated
-        }
-        
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-    
 # ============================================================
 # RUN
 # ============================================================
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=8001)
