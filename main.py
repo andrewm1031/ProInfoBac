@@ -916,7 +916,8 @@ async def register_user(user: UserRegister):
                 "data": {
                     "role": user.role,
                     "name": user.email.split('@')[0]
-                }
+                },
+                 "redirect_to": "https://proinfobac.ro/login?confirmed=true"
             }
         })
         
