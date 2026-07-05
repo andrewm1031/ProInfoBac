@@ -1160,7 +1160,45 @@ async def test_exercitii(payload: dict = Depends(verify_token)):
         return {"status": "⚠️ Altă eroare", "error": error_msg}
     
     
-
+# ============================================================
+# VERIFICĂ RESURSE - ENDPOINT DE TEST
+# ============================================================
+@app.get("/api/test-resources")
+async def test_resources(payload: dict = Depends(verify_token)):
+    db = get_supabase()
+    try:
+        # Verifică dacă tabela există
+        response = db.table("resources").select("count").limit(0).execute()
+        return {"status": "✅ Tabela resources există", "message": "OK"}
+    except Exception as e:
+        error_msg = str(e)
+        if "does not exist" in error_msg:
+            return {"status": "❌ Tabela nu există", "error": error_msg, "solution": "Creează tabela resources în Supabase"}
+        return {"status": "⚠️ Altă eroare", "error": error_msg}
+    
+@app.get("/api/test-storage")
+async def test_storage(payload: dict = Depends(verify_token)):
+    try:
+        db = get_supabase()
+        # Verifică dacă bucket-ul există
+        buckets = db.storage.list_buckets()
+        bucket_names = [b.get('name') for b in buckets]
+        
+        if STORAGE_BUCKET in bucket_names:
+            return {
+                "status": "✅ Bucket există", 
+                "bucket": STORAGE_BUCKET,
+                "buckets": bucket_names
+            }
+        else:
+            return {
+                "status": "⚠️ Bucket nu există", 
+                "bucket": STORAGE_BUCKET,
+                "available_buckets": bucket_names,
+                "solution": f"Creează bucket-ul '{STORAGE_BUCKET}' în Supabase Storage"
+            }
+    except Exception as e:
+        return {"status": "❌ Eroare", "error": str(e)}
 # ============================================================
 # RUN
 # ============================================================
