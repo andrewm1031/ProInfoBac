@@ -142,6 +142,11 @@
             background: rgba(243, 156, 18, 0.1);
             color: var(--warning);
         }
+        .role-badge.guest {
+            border-color: var(--text-secondary);
+            background: var(--bg-input);
+            color: var(--text-secondary);
+        }
         
         /* ===== BUTOANE ===== */
         .btn {
@@ -184,6 +189,15 @@
         .btn-success:hover { 
             transform: translateY(-2px) scale(1.02);
             box-shadow: 0 8px 25px rgba(46, 204, 113, 0.35);
+        }
+        .btn-danger {
+            background: linear-gradient(135deg, var(--danger), #c0392b);
+            color: white;
+            border-color: transparent;
+        }
+        .btn-danger:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 8px 25px rgba(231, 76, 60, 0.35);
         }
         .btn-theme {
             background: var(--bg-input);
@@ -295,7 +309,7 @@
             border-radius: var(--radius);
             padding: 1rem;
             min-height: 80px;
-            max-height: 200px;
+            max-height: 250px;
             overflow-y: auto;
             border: 2px solid var(--border-color);
             font-family: 'JetBrains Mono', 'Fira Code', monospace;
@@ -305,23 +319,12 @@
             margin-top: 1rem;
         }
         .console-output.success { color: #4ade80; }
+        .console-output.success a { color: #4ade80; text-decoration: underline; }
+        .console-output.success a:hover { color: #86efac; }
         .console-output.error { color: #f87171; }
         .console-output.info { color: #60a5fa; }
-        
-        .console-output a {
-            color: #4ade80 !important;
-            text-decoration: underline;
-            font-weight: bold;
-        }
-        .console-output a:hover {
-            color: #86efac !important;
-        }
-        .console-output.info a {
-            color: #60a5fa !important;
-        }
-        .console-output.info a:hover {
-            color: #93bbfc !important;
-        }
+        .console-output.info a { color: #60a5fa; text-decoration: underline; }
+        .console-output.info a:hover { color: #93bbfc; }
         
         /* ===== CARD FOOTER ===== */
         .card-footer {
@@ -346,6 +349,30 @@
             border-radius: 50px;
             font-size: 0.8rem;
             font-weight: 600;
+        }
+        
+        /* ===== TOAST ===== */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--bg-card);
+            color: var(--text-primary);
+            padding: 0.8rem 1.2rem;
+            border-radius: 8px;
+            box-shadow: var(--shadow-hover);
+            border-left: 4px solid var(--success);
+            z-index: 9999;
+            font-weight: 600;
+            animation: fadeIn 0.3s ease;
+            border: 1px solid var(--border-color);
+            max-width: 400px;
+        }
+        .toast.error { border-left-color: var(--danger); }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
         }
         
         /* ===== RESPONSIVE ===== */
@@ -386,14 +413,18 @@
             </div>
             <div class="header-actions">
                 <span class="stats-badge"><i class="fas fa-calendar-plus"></i> Generare meeting</span>
-                <span class="role-badge teacher" id="role-badge">
-                    <i class="fas fa-chalkboard-teacher"></i> Profesor
+                <span class="role-badge" id="role-badge">
+                    <i class="fas fa-user-graduate"></i>
+                    <span id="role-text">Încărcare...</span>
                 </span>
                 <button class="btn btn-theme" onclick="toggleTheme()" id="theme-btn">
                     <i class="fas fa-moon" id="theme-icon"></i>
                     <span id="theme-text">Dark</span>
                 </button>
-                <button class="btn btn-outline" id="logout-btn" onclick="logoutUser()" style="display:none;">
+                <button class="btn btn-outline" id="login-btn" onclick="window.location.href='/login'" style="display:none;">
+                    <i class="fas fa-sign-in-alt"></i> Autentificare
+                </button>
+                <button class="btn btn-danger" id="logout-btn" onclick="logoutUser()" style="display:none;">
                     <i class="fas fa-sign-out-alt"></i> Logout
                 </button>
             </div>
@@ -412,6 +443,7 @@
                     <li>Scrie materia sau capitolul pentru întâlnire.</li>
                     <li>Apasă <strong>Generează link</strong> pentru a crea o sală virtuală.</li>
                     <li>Click pe link pentru a deschide întâlnirea.</li>
+                    <li><strong style="color:var(--danger);">⚠️ Important:</strong> Doar utilizatorii autentificați pot genera meeting-uri.</li>
                 </ul>
             </div>
 
@@ -424,7 +456,7 @@
             <!-- Buttons -->
             <div class="card-footer">
                 <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-                    <button class="btn btn-primary" onclick="genereazaMeeting()">
+                    <button class="btn btn-primary" onclick="genereazaMeeting()" id="generate-btn">
                         <i class="fas fa-link"></i> Generează link
                     </button>
                     <button class="btn btn-success" onclick="copyLink()" id="copy-btn" style="display:none;">
@@ -460,25 +492,70 @@
         }
 
         // ============================================================
-        // AUTENTIFICARE - LOGICĂ COMUNĂ PENTRU PAGINI
+        // TOAST
         // ============================================================
-        function setAuthUI(isLoggedIn, role, name) {
-            const roleBadge = document.getElementById('role-badge');
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.5s';
+                setTimeout(() => toast.remove(), 500);
+            }, 3000);
+        }
+
+        // ============================================================
+        // GET AUTH HEADERS
+        // ============================================================
+        function getAuthHeaders() {
+            const token = localStorage.getItem('accessToken');
+            const headers = {
+                'Content-Type': 'application/json',
+                'Cache-Control': 'no-cache, no-store, must-revalidate',
+                'Pragma': 'no-cache',
+                'Expires': '0'
+            };
+            if (token) {
+                headers['Authorization'] = `Bearer ${token}`;
+            }
+            return headers;
+        }
+
+        // ============================================================
+        // AUTENTIFICARE - LOGICĂ ÎMBUNĂTĂȚITĂ
+        // ============================================================
+        function setAuthUI(isLoggedIn) {
+            const loginBtn = document.getElementById('login-btn');
             const logoutBtn = document.getElementById('logout-btn');
+            const generateBtn = document.getElementById('generate-btn');
 
             if (isLoggedIn) {
+                loginBtn.style.display = 'none';
                 logoutBtn.style.display = 'inline-flex';
+                generateBtn.disabled = false;
+                generateBtn.title = '';
             } else {
+                loginBtn.style.display = 'inline-flex';
                 logoutBtn.style.display = 'none';
+                generateBtn.disabled = true;
+                generateBtn.title = 'Trebuie să fii autentificat pentru a genera meeting-uri';
             }
         }
 
         function logoutUser() {
-            localStorage.removeItem('accessToken');
-            localStorage.removeItem('rolUtilizator');
-            localStorage.removeItem('numeUtilizator');
-            setAuthUI(false);
-            window.location.href = '/';
+            if (confirm('Sigur dorești să te deconectezi?')) {
+                localStorage.removeItem('accessToken');
+                localStorage.removeItem('rolUtilizator');
+                localStorage.removeItem('numeUtilizator');
+                setAuthUI(false);
+                actualizeazaUI('guest', 'Vizitator');
+                showToast('👋 Te-ai deconectat cu succes!', 'success');
+                setTimeout(() => {
+                    window.location.href = '/';
+                }, 500);
+            }
         }
 
         async function verificaToken() {
@@ -491,14 +568,23 @@
             try {
                 const response = await fetch('/api/verify-token', {
                     method: 'GET',
-                    headers: { 'Authorization': `Bearer ${token}` }
+                    headers: getAuthHeaders()
                 });
-                if (response.ok) return true;
-                localStorage.removeItem('accessToken');
-                localStorage.removeItem('rolUtilizator');
-                localStorage.removeItem('numeUtilizator');
-                setAuthUI(false);
-                return false;
+                
+                if (response.ok) {
+                    setAuthUI(true);
+                    return true;
+                } else {
+                    localStorage.removeItem('accessToken');
+                    localStorage.removeItem('rolUtilizator');
+                    localStorage.removeItem('numeUtilizator');
+                    setAuthUI(false);
+                    showToast('⚠️ Sesiune expirată!', 'error');
+                    setTimeout(() => {
+                        window.location.href = '/login';
+                    }, 1500);
+                    return false;
+                }
             } catch (e) {
                 console.warn('Eroare verificare token', e);
                 setAuthUI(false);
@@ -508,7 +594,7 @@
 
         async function verificaRol() {
             const token = localStorage.getItem('accessToken');
-            const name = localStorage.getItem('numeUtilizator') || 'Guest';
+            const name = localStorage.getItem('numeUtilizator') || 'Vizitator';
 
             if (!token) {
                 actualizeazaUI('guest', name);
@@ -517,30 +603,41 @@
             }
 
             try {
-                const response = await fetch('/api/user', {
+                const response = await fetch('/api/me', {
                     method: 'GET',
-                    headers: { 'Authorization': `Bearer ${token}` }
+                    headers: getAuthHeaders()
                 });
+                
                 if (response.ok) {
                     const data = await response.json();
                     const role = data.role || 'student';
-                    const uname = data.name || data.email || name;
+                    const uname = data.username || data.email || name;
                     localStorage.setItem('rolUtilizator', role);
                     localStorage.setItem('numeUtilizator', uname);
                     actualizeazaUI(role, uname);
-                    setAuthUI(true, role, uname);
+                    setAuthUI(true);
                     return;
+                } else if (response.status === 401) {
+                    localStorage.removeItem('accessToken');
+                    localStorage.removeItem('rolUtilizator');
+                    localStorage.removeItem('numeUtilizator');
+                    actualizeazaUI('guest', 'Vizitator');
+                    setAuthUI(false);
+                    showToast('⚠️ Sesiune expirată!', 'error');
+                    setTimeout(() => {
+                        window.location.href = '/login';
+                    }, 1500);
+                    return;
+                } else {
+                    const role = localStorage.getItem('rolUtilizator') || 'student';
+                    const uname = localStorage.getItem('numeUtilizator') || 'Utilizator';
+                    actualizeazaUI(role, uname);
+                    setAuthUI(true);
                 }
-                // invalid token
-                localStorage.removeItem('accessToken');
-                localStorage.removeItem('rolUtilizator');
-                localStorage.removeItem('numeUtilizator');
-                actualizeazaUI('student', 'Elev');
-                setAuthUI(false);
             } catch (e) {
                 console.warn('Eroare la verificare rol:', e);
                 const role = localStorage.getItem('rolUtilizator') || 'student';
-                const uname = localStorage.getItem('numeUtilizator') || 'Elev';
+                const uname = localStorage.getItem('numeUtilizator') || 'Utilizator';
                 actualizeazaUI(role, uname);
                 setAuthUI(!!localStorage.getItem('accessToken'));
             }
@@ -548,31 +645,48 @@
 
         function actualizeazaUI(role, name) {
             const badge = document.getElementById('role-badge');
-            if (!badge) return;
+            const roleText = document.getElementById('role-text');
+            
+            if (!badge || !roleText) return;
+            
+            // Resetează clasele
+            badge.className = 'role-badge';
             const icon = badge.querySelector('i');
-            const roleText = badge.querySelector('span');
-
-            if (role === 'teacher') {
-                badge.className = 'role-badge teacher';
-                if (icon) icon.className = 'fas fa-chalkboard-teacher';
-                badge.innerHTML = '<i class="fas fa-chalkboard-teacher"></i> Profesor';
-            } else if (role === 'guest') {
-                badge.className = 'role-badge guest';
-                if (icon) icon.className = 'fas fa-user';
-                badge.innerHTML = '<i class="fas fa-user"></i> Guest';
-            } else {
-                badge.className = 'role-badge student';
-                if (icon) icon.className = 'fas fa-user-graduate';
-                badge.innerHTML = '<i class="fas fa-user-graduate"></i> Elev';
+            
+            switch(role) {
+                case 'teacher':
+                    badge.classList.add('teacher');
+                    if (icon) icon.className = 'fas fa-chalkboard-teacher';
+                    roleText.textContent = 'Profesor';
+                    break;
+                    
+                case 'guest':
+                    badge.classList.add('guest');
+                    if (icon) icon.className = 'fas fa-user';
+                    roleText.textContent = 'Vizitator';
+                    break;
+                    
+                default: // student
+                    badge.classList.add('student');
+                    if (icon) icon.className = 'fas fa-user-graduate';
+                    roleText.textContent = name || 'Elev';
+                    break;
             }
+            
+            console.log(`🎯 UI actualizat: ${role} - ${name || roleText.textContent}`);
         }
 
+        // ============================================================
+        // INITIALIZARE
+        // ============================================================
         document.addEventListener('DOMContentLoaded', async () => {
             const saved = localStorage.getItem('theme') || 'light';
             document.documentElement.setAttribute('data-theme', saved);
             document.getElementById('theme-icon').className = saved === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
             document.getElementById('theme-text').textContent = saved === 'dark' ? 'Light' : 'Dark';
 
+            console.log('🚀 Inițializare pagină meeting...');
+            
             await verificaToken();
             await verificaRol();
         });
@@ -584,22 +698,52 @@
         let generatedRoom = '';
 
         // ============================================================
-        // GENEREAZĂ MEETING
+        // GENEREAZĂ MEETING - ÎMBUNĂTĂȚIT
         // ============================================================
         async function genereazaMeeting() {
             const outputElement = document.getElementById('meeting-output');
             const subject = document.getElementById('meeting-subject').value.trim();
             const copyBtn = document.getElementById('copy-btn');
+            const generateBtn = document.getElementById('generate-btn');
+            
+            // Verifică autentificarea
+            const token = localStorage.getItem('accessToken');
+            if (!token) {
+                outputElement.innerHTML = '⚠️ Trebuie să fii autentificat pentru a genera un meeting!';
+                outputElement.className = 'console-output error';
+                showToast('⚠️ Te rugăm să te autentifici mai întâi!', 'error');
+                setTimeout(() => {
+                    window.location.href = '/login';
+                }, 1500);
+                return;
+            }
             
             outputElement.textContent = '⏳ Se generează link...';
             outputElement.className = 'console-output';
+            generateBtn.disabled = true;
+            generateBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Se generează...';
 
             try {
                 const response = await fetch(`${window.location.origin}/generate-meeting`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: getAuthHeaders(),
                     body: JSON.stringify({ nume_materie: subject || 'Informatica' })
                 });
+                
+                if (response.status === 401) {
+                    localStorage.removeItem('accessToken');
+                    localStorage.removeItem('rolUtilizator');
+                    localStorage.removeItem('numeUtilizator');
+                    setAuthUI(false);
+                    actualizeazaUI('guest', 'Vizitator');
+                    outputElement.innerHTML = '⚠️ Sesiune expirată! Te rugăm să te autentifici din nou.';
+                    outputElement.className = 'console-output error';
+                    showToast('⚠️ Sesiune expirată!', 'error');
+                    setTimeout(() => {
+                        window.location.href = '/login';
+                    }, 1500);
+                    return;
+                }
                 
                 const data = await response.json();
                 
@@ -607,7 +751,7 @@
                     throw new Error(data.detail || 'Eroare la generarea link-ului.');
                 }
                 
-                generatedLink = data.link_intalnire || `https://meet.proinfobac.ro/${Date.now().toString(36)}`;
+                generatedLink = data.link_intalnire || `https://meet.jit.si/${Date.now().toString(36)}`;
                 generatedRoom = data.nume_camera || `Sala-${Date.now().toString(36).toUpperCase()}`;
                 
                 // Afișăm link-ul direct în consolă cu culoare verde și clickabil
@@ -615,10 +759,11 @@
                 outputElement.className = 'console-output success';
                 
                 copyBtn.style.display = 'inline-flex';
+                showToast('✅ Link generat cu succes!');
 
             } catch (error) {
                 // Fallback - generăm un link local pentru demonstrație
-                const fakeLink = `https://meet.proinfobac.ro/${Date.now().toString(36)}`;
+                const fakeLink = `https://meet.jit.si/${Date.now().toString(36)}`;
                 generatedLink = fakeLink;
                 generatedRoom = `Sala-${Date.now().toString(36).toUpperCase()}`;
                 
@@ -626,6 +771,10 @@
                 outputElement.className = 'console-output info';
                 
                 copyBtn.style.display = 'inline-flex';
+                showToast('⚠️ Server indisponibil, link generat local', 'error');
+            } finally {
+                generateBtn.disabled = false;
+                generateBtn.innerHTML = '<i class="fas fa-link"></i> Generează link';
             }
         }
 
@@ -634,12 +783,13 @@
         // ============================================================
         function copyLink() {
             if (!generatedLink) {
-                alert('Mai întâi generează un link!');
+                showToast('⚠️ Mai întâi generează un link!', 'error');
                 return;
             }
             
             navigator.clipboard.writeText(generatedLink)
                 .then(() => {
+                    showToast('✅ Link copiat în clipboard!');
                     const output = document.getElementById('meeting-output');
                     const originalHTML = output.innerHTML;
                     output.innerHTML = '✅ Link copiat în clipboard!';
@@ -657,15 +807,7 @@
                     textArea.select();
                     document.execCommand('copy');
                     document.body.removeChild(textArea);
-                    
-                    const output = document.getElementById('meeting-output');
-                    const originalHTML = output.innerHTML;
-                    output.innerHTML = '✅ Link copiat în clipboard!';
-                    output.className = 'console-output success';
-                    setTimeout(() => {
-                        output.innerHTML = originalHTML;
-                        output.className = 'console-output success';
-                    }, 2000);
+                    showToast('✅ Link copiat în clipboard!');
                 });
         }
 

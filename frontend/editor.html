@@ -127,6 +127,7 @@
             display: flex;
             gap: 0.5rem;
             flex-wrap: wrap;
+            align-items: center;
         }
 
         /* ===== ROLE BADGE ===== */
@@ -153,6 +154,11 @@
             border-color: var(--warning);
             background: rgba(243, 156, 18, 0.1);
             color: var(--warning);
+        }
+        .role-badge.guest {
+            border-color: var(--text-secondary);
+            background: var(--bg-input);
+            color: var(--text-secondary);
         }
 
         /* ===== BUTOANE ===== */
@@ -200,6 +206,16 @@
         .btn-success:hover { 
             transform: translateY(-2px) scale(1.02);
             box-shadow: 0 8px 25px rgba(46, 204, 113, 0.35);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, var(--danger), #c0392b);
+            color: white;
+            border-color: transparent;
+        }
+        .btn-danger:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 8px 25px rgba(231, 76, 60, 0.35);
         }
 
         .btn-theme {
@@ -435,6 +451,31 @@
             font-weight: 600;
         }
 
+        /* ===== TOAST ===== */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--bg-card);
+            color: var(--text-primary);
+            padding: 0.8rem 1.2rem;
+            border-radius: 8px;
+            box-shadow: var(--shadow-hover);
+            border-left: 4px solid var(--success);
+            z-index: 9999;
+            font-weight: 600;
+            animation: fadeIn 0.3s ease;
+            border: 1px solid var(--border-color);
+            max-width: 400px;
+        }
+        .toast.error { border-left-color: var(--danger); }
+        .toast.warning { border-left-color: var(--warning); }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
         /* ===== RESPONSIVE ===== */
         @media (max-width: 768px) {
             .app-header {
@@ -473,13 +514,16 @@
             <div class="header-actions">
                 <span class="stats-badge"><i class="fas fa-code"></i> Editor activ</span>
                 <span class="role-badge" id="role-badge">
-                    <i class="fas fa-user-graduate"></i> <span id="role-text">Elev</span>
+                    <i class="fas fa-user-graduate"></i> <span id="role-text">Încărcare...</span>
                 </span>
                 <button class="btn btn-theme" onclick="toggleTheme()" id="theme-btn">
                     <i class="fas fa-moon" id="theme-icon"></i>
                     <span id="theme-text">Dark</span>
                 </button>
-                <button id="logout-btn" class="btn btn-outline" onclick="window.location.href='/'">
+                <button class="btn btn-outline" id="login-btn" onclick="window.location.href='/login'" style="display:none;">
+                    <i class="fas fa-sign-in-alt"></i> Autentificare
+                </button>
+                <button class="btn btn-danger" id="logout-btn" onclick="logoutUser()" style="display:none;">
                     <i class="fas fa-sign-out-alt"></i> Logout
                 </button>
             </div>
@@ -499,6 +543,7 @@
                     <li>Introdu datele de test în câmpul <strong>Intrare (stdin)</strong>.</li>
                     <li>Apasă <strong>Rulează cod</strong> pentru rezultat instant.</li>
                     <li>Compilarea durează maxim <strong>5-8 secunde</strong> pentru majoritatea programelor.</li>
+                    <li><strong style="color:var(--primary);">⌨️ Scurtătură:</strong> Ctrl+Enter pentru a rula codul.</li>
                 </ul>
             </div>
 
@@ -567,42 +612,208 @@ int main() {
             localStorage.setItem('theme', next);
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
+        // ============================================================
+        // TOAST
+        // ============================================================
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.5s';
+                setTimeout(() => toast.remove(), 500);
+            }, 3000);
+        }
+
+        // ============================================================
+        // GET AUTH HEADERS
+        // ============================================================
+        function getAuthHeaders() {
+            const token = localStorage.getItem('accessToken');
+            const headers = {
+                'Content-Type': 'application/json',
+                'Cache-Control': 'no-cache, no-store, must-revalidate',
+                'Pragma': 'no-cache',
+                'Expires': '0'
+            };
+            if (token) {
+                headers['Authorization'] = `Bearer ${token}`;
+            }
+            return headers;
+        }
+
+        // ============================================================
+        // AUTENTIFICARE - LOGICĂ ÎMBUNĂTĂȚITĂ
+        // ============================================================
+        function setAuthUI(isLoggedIn) {
+            const loginBtn = document.getElementById('login-btn');
+            const logoutBtn = document.getElementById('logout-btn');
+
+            if (isLoggedIn) {
+                loginBtn.style.display = 'none';
+                logoutBtn.style.display = 'inline-flex';
+            } else {
+                loginBtn.style.display = 'inline-flex';
+                logoutBtn.style.display = 'none';
+            }
+        }
+
+        function logoutUser() {
+            if (confirm('Sigur dorești să te deconectezi?')) {
+                localStorage.removeItem('accessToken');
+                localStorage.removeItem('rolUtilizator');
+                localStorage.removeItem('numeUtilizator');
+                setAuthUI(false);
+                actualizeazaUI('guest', 'Vizitator');
+                showToast('👋 Te-ai deconectat cu succes!', 'success');
+                setTimeout(() => {
+                    window.location.href = '/';
+                }, 500);
+            }
+        }
+
+        async function verificaToken() {
+            const token = localStorage.getItem('accessToken');
+            if (!token) {
+                setAuthUI(false);
+                return false;
+            }
+
+            try {
+                const response = await fetch('/api/verify-token', {
+                    method: 'GET',
+                    headers: getAuthHeaders()
+                });
+                
+                if (response.ok) {
+                    setAuthUI(true);
+                    return true;
+                } else {
+                    localStorage.removeItem('accessToken');
+                    localStorage.removeItem('rolUtilizator');
+                    localStorage.removeItem('numeUtilizator');
+                    setAuthUI(false);
+                    showToast('⚠️ Sesiune expirată!', 'error');
+                    setTimeout(() => {
+                        window.location.href = '/login';
+                    }, 1500);
+                    return false;
+                }
+            } catch (e) {
+                console.warn('Eroare verificare token', e);
+                setAuthUI(false);
+                return false;
+            }
+        }
+
+        async function verificaRol() {
+            const token = localStorage.getItem('accessToken');
+            const name = localStorage.getItem('numeUtilizator') || 'Vizitator';
+
+            if (!token) {
+                actualizeazaUI('guest', name);
+                setAuthUI(false);
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/me', {
+                    method: 'GET',
+                    headers: getAuthHeaders()
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    const role = data.role || 'student';
+                    const uname = data.username || data.email || name;
+                    localStorage.setItem('rolUtilizator', role);
+                    localStorage.setItem('numeUtilizator', uname);
+                    actualizeazaUI(role, uname);
+                    setAuthUI(true);
+                    return;
+                } else if (response.status === 401) {
+                    localStorage.removeItem('accessToken');
+                    localStorage.removeItem('rolUtilizator');
+                    localStorage.removeItem('numeUtilizator');
+                    actualizeazaUI('guest', 'Vizitator');
+                    setAuthUI(false);
+                    showToast('⚠️ Sesiune expirată!', 'error');
+                    setTimeout(() => {
+                        window.location.href = '/login';
+                    }, 1500);
+                    return;
+                } else {
+                    const role = localStorage.getItem('rolUtilizator') || 'student';
+                    const uname = localStorage.getItem('numeUtilizator') || 'Utilizator';
+                    actualizeazaUI(role, uname);
+                    setAuthUI(true);
+                }
+            } catch (e) {
+                console.warn('Eroare la verificare rol:', e);
+                const role = localStorage.getItem('rolUtilizator') || 'student';
+                const uname = localStorage.getItem('numeUtilizator') || 'Utilizator';
+                actualizeazaUI(role, uname);
+                setAuthUI(!!localStorage.getItem('accessToken'));
+            }
+        }
+
+        function actualizeazaUI(role, name) {
+            const badge = document.getElementById('role-badge');
+            const roleText = document.getElementById('role-text');
+            
+            if (!badge || !roleText) return;
+            
+            // Resetează clasele
+            badge.className = 'role-badge';
+            const icon = badge.querySelector('i');
+            
+            switch(role) {
+                case 'teacher':
+                    badge.classList.add('teacher');
+                    if (icon) icon.className = 'fas fa-chalkboard-teacher';
+                    roleText.textContent = 'Profesor';
+                    break;
+                    
+                case 'guest':
+                    badge.classList.add('guest');
+                    if (icon) icon.className = 'fas fa-user';
+                    roleText.textContent = 'Vizitator';
+                    break;
+                    
+                default: // student
+                    badge.classList.add('student');
+                    if (icon) icon.className = 'fas fa-user-graduate';
+                    roleText.textContent = name || 'Elev';
+                    break;
+            }
+            
+            console.log(`🎯 UI actualizat: ${role} - ${name || roleText.textContent}`);
+        }
+
+        // ============================================================
+        // INITIALIZARE
+        // ============================================================
+        document.addEventListener('DOMContentLoaded', async () => {
             const saved = localStorage.getItem('theme') || 'light';
             document.documentElement.setAttribute('data-theme', saved);
             document.getElementById('theme-icon').className = saved === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
             document.getElementById('theme-text').textContent = saved === 'dark' ? 'Light' : 'Dark';
+
+            console.log('🚀 Inițializare editor...');
             
-            // Încarcă rolul utilizatorului (tratăm lipsa token-ului ca guest)
-            const token = localStorage.getItem('accessToken');
-            let role = 'guest';
-            if (token) {
-                role = localStorage.getItem('rolUtilizator') || 'student';
-            } else {
-                role = localStorage.getItem('rolUtilizator') || 'guest';
-                if (!localStorage.getItem('numeUtilizator')) localStorage.setItem('numeUtilizator', 'Guest');
-            }
+            await verificaToken();
+            await verificaRol();
 
-            const badge = document.getElementById('role-badge');
-            const roleText = document.getElementById('role-text');
-            const logoutBtn = document.getElementById('logout-btn');
-
-            if (role === 'teacher') {
-                badge.className = 'role-badge teacher';
-                badge.querySelector('i').className = 'fas fa-chalkboard-teacher';
-                roleText.textContent = 'Profesor';
-                if (logoutBtn) logoutBtn.style.display = 'inline-flex';
-            } else if (role === 'guest') {
-                badge.className = 'role-badge guest';
-                badge.querySelector('i').className = 'fas fa-user';
-                roleText.textContent = 'Guest';
-                if (logoutBtn) logoutBtn.style.display = 'none';
-            } else {
-                badge.className = 'role-badge student';
-                badge.querySelector('i').className = 'fas fa-user-graduate';
-                roleText.textContent = 'Elev';
-                if (logoutBtn) logoutBtn.style.display = 'inline-flex';
-            }
+            // Ascultă schimbările din localStorage (alte tab-uri)
+            window.addEventListener('storage', (e) => {
+                if (e.key && ['accessToken', 'rolUtilizator', 'numeUtilizator'].includes(e.key)) {
+                    console.log('🔄 S-a schimbat starea de autentificare, reîncărcare...');
+                    verificaToken();
+                    verificaRol();
+                }
+            });
         });
 
         // ============================================================
@@ -651,12 +862,10 @@ int main() {
                 const controller = new AbortController();
                 const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 secunde maxim
 
+                const headers = getAuthHeaders();
                 const response = await fetch(`${window.location.origin}/compile`, {
                     method: "POST",
-                    headers: { 
-                        "Content-Type": "application/json",
-                        "Authorization": `Bearer ${localStorage.getItem('accessToken') || ''}`
-                    },
+                    headers: headers,
                     signal: controller.signal,
                     body: JSON.stringify({ 
                         code: codElev, 
@@ -666,6 +875,23 @@ int main() {
                 });
 
                 clearTimeout(timeoutId);
+
+                // Verifică dacă token-ul a expirat
+                if (response.status === 401) {
+                    localStorage.removeItem('accessToken');
+                    localStorage.removeItem('rolUtilizator');
+                    localStorage.removeItem('numeUtilizator');
+                    setAuthUI(false);
+                    actualizeazaUI('guest', 'Vizitator');
+                    outputElement.textContent = "⚠️ Sesiune expirată! Te rugăm să te autentifici din nou.";
+                    outputElement.className = 'console-output error';
+                    showToast('⚠️ Sesiune expirată!', 'error');
+                    setTimeout(() => {
+                        window.location.href = '/login';
+                    }, 1500);
+                    return;
+                }
+
                 const data = await response.json();
 
                 if (data.output) {
@@ -739,6 +965,7 @@ int main() {
             document.getElementById('output').textContent = '✅ Codul a fost resetat la exemplul implicit.';
             document.getElementById('output').className = 'console-output success';
             retryCount = 0;
+            showToast('✅ Cod resetat cu succes!');
         }
 
         // ============================================================

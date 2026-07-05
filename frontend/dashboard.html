@@ -666,7 +666,7 @@
     </div>
 
     <!-- ===== SCRIPT ===== -->
-    <script>
+   <script>
     // ============================================================
     // TOGGLE THEME
     // ============================================================
@@ -699,9 +699,26 @@
     }
 
     // ============================================================
-    // GESTIONEAZĂ STAREA DE AUTENTIFICARE ȘI UI
+    // GET AUTH HEADERS
     // ============================================================
-    function setAuthUI(isLoggedIn, role, name) {
+    function getAuthHeaders() {
+        const token = localStorage.getItem('accessToken');
+        const headers = {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Pragma': 'no-cache',
+            'Expires': '0'
+        };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+        return headers;
+    }
+
+    // ============================================================
+    // GESTIONEAZĂ STAREA DE AUTENTIFICARE ȘI UI - ÎMBUNĂTĂȚIT
+    // ============================================================
+    function setAuthUI(isLoggedIn, role = 'student', name = 'Utilizator') {
         const accountBtn = document.getElementById('account-btn');
         const loginBtn = document.getElementById('login-btn');
         const logoutBtn = document.getElementById('logout-btn');
@@ -710,26 +727,64 @@
         const accountSummary = document.getElementById('account-summary');
 
         if (isLoggedIn) {
-            accountBtn.style.display = 'inline-flex';
-            logoutBtn.style.display = 'inline-flex';
-            loginBtn.style.display = 'none';
+            if (accountBtn) accountBtn.style.display = 'inline-flex';
+            if (logoutBtn) logoutBtn.style.display = 'inline-flex';
+            if (loginBtn) loginBtn.style.display = 'none';
+            
+            if (accountBanner) {
+                accountBanner.style.display = 'block';
+                if (accountWelcome) {
+                    const displayName = name || 'Utilizator';
+                    accountWelcome.textContent = `👋 Bun venit, ${displayName}!`;
+                }
+                if (accountSummary) {
+                    const roleText = role === 'teacher' ? 'Profesor' : 'Elev';
+                    accountSummary.textContent = `Ești autentificat ca ${roleText}. Poți accesa toate funcționalitățile platformei.`;
+                }
+            }
         } else {
-            accountBtn.style.display = 'none';
-            logoutBtn.style.display = 'none';
-            loginBtn.style.display = 'inline-flex';
+            if (accountBtn) accountBtn.style.display = 'none';
+            if (logoutBtn) logoutBtn.style.display = 'none';
+            if (loginBtn) loginBtn.style.display = 'inline-flex';
+            
+            if (accountBanner) {
+                accountBanner.style.display = 'block';
+                if (accountWelcome) accountWelcome.textContent = '👋 Bun venit, vizitator!';
+                if (accountSummary) accountSummary.textContent = 'Pentru a accesa toate funcționalitățile, te rugăm să te autentifici.';
+            }
         }
     }
 
+    // ============================================================
+    // LOGOUT - ÎMBUNĂTĂȚIT
+    // ============================================================
     function logoutUser() {
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('rolUtilizator');
-        localStorage.removeItem('numeUtilizator');
-        setAuthUI(false);
-        window.location.href = '/';
+        if (confirm('Sigur dorești să te deconectezi?')) {
+            // Curăță toate datele din localStorage
+            localStorage.removeItem('accessToken');
+            localStorage.removeItem('rolUtilizator');
+            localStorage.removeItem('numeUtilizator');
+            localStorage.removeItem('bibliotecaResurse');
+            localStorage.removeItem('exercitiiComunitate');
+            localStorage.removeItem('varianteBac');
+            localStorage.removeItem('rezultateElevi');
+            
+            // Resetează UI-ul
+            setAuthUI(false);
+            actualizeazaUI('guest', 'Vizitator');
+            actualizeazaCardCreator('guest');
+            
+            showToast('👋 Te-ai deconectat cu succes!', 'success');
+            
+            // Redirecționează după un scurt delay
+            setTimeout(() => {
+                window.location.href = '/';
+            }, 500);
+        }
     }
 
     // ============================================================
-    // VERIFICĂ TOKEN-UL LA ÎNCĂRCARE
+    // VERIFICĂ TOKEN-UL - ÎMBUNĂTĂȚIT
     // ============================================================
     async function verificaToken() {
         const token = localStorage.getItem('accessToken');
@@ -743,10 +798,7 @@
         try {
             const response = await fetch('/api/verify-token', {
                 method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                }
+                headers: getAuthHeaders()
             });
             
             if (response.ok) {
@@ -758,6 +810,12 @@
                 localStorage.removeItem('rolUtilizator');
                 localStorage.removeItem('numeUtilizator');
                 setAuthUI(false);
+                actualizeazaUI('guest', 'Vizitator');
+                actualizeazaCardCreator('guest');
+                showToast('⚠️ Sesiune expirată! Te rugăm să te autentifici din nou.', 'error');
+                setTimeout(() => {
+                    window.location.href = '/login';
+                }, 1500);
                 return false;
             }
         } catch (error) {
@@ -768,13 +826,13 @@
     }
 
     // ============================================================
-    // VERIFICĂ ROLUL UTILIZATORULUI
+    // VERIFICĂ ROLUL UTILIZATORULUI - ÎMBUNĂTĂȚIT
     // ============================================================
     async function verificaRol() {
         const token = localStorage.getItem('accessToken');
         
         if (!token) {
-            const name = localStorage.getItem('numeUtilizator') || 'Guest';
+            const name = localStorage.getItem('numeUtilizator') || 'Vizitator';
             actualizeazaUI('guest', name);
             actualizeazaCardCreator('guest');
             setAuthUI(false);
@@ -782,18 +840,15 @@
         }
         
         try {
-            const response = await fetch('/api/user', {
+            const response = await fetch('/api/me', {
                 method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                }
+                headers: getAuthHeaders()
             });
             
             if (response.ok) {
                 const data = await response.json();
                 const role = data.role || 'student';
-                const name = data.name || data.email || 'Utilizator';
+                const name = data.username || data.email || 'Utilizator';
                 
                 localStorage.setItem('rolUtilizator', role);
                 localStorage.setItem('numeUtilizator', name);
@@ -801,55 +856,81 @@
                 actualizeazaUI(role, name);
                 actualizeazaCardCreator(role);
                 setAuthUI(true, role, name);
+                
+                console.log(`✅ Utilizator autentificat: ${name} (${role})`);
+                return role;
             } else if (response.status === 401) {
+                console.warn('⚠️ Token invalid la /api/me');
                 localStorage.removeItem('accessToken');
                 localStorage.removeItem('rolUtilizator');
                 localStorage.removeItem('numeUtilizator');
-                actualizeazaUI('student', 'Elev');
-                actualizeazaCardCreator('student');
+                actualizeazaUI('guest', 'Vizitator');
+                actualizeazaCardCreator('guest');
                 setAuthUI(false);
+                showToast('⚠️ Sesiune expirată!', 'error');
+                setTimeout(() => {
+                    window.location.href = '/login';
+                }, 1500);
+                return null;
             } else {
+                // Folosește datele din localStorage
                 const role = localStorage.getItem('rolUtilizator') || 'student';
                 const name = localStorage.getItem('numeUtilizator') || 'Utilizator';
                 actualizeazaUI(role, name);
                 actualizeazaCardCreator(role);
                 setAuthUI(true, role, name);
+                return role;
             }
         } catch (error) {
-            console.error('Eroare la verificare rol:', error);
+            console.error('❌ Eroare la verificare rol:', error);
             const role = localStorage.getItem('rolUtilizator') || 'student';
             const name = localStorage.getItem('numeUtilizator') || 'Utilizator';
             actualizeazaUI(role, name);
             actualizeazaCardCreator(role);
             setAuthUI(!!localStorage.getItem('accessToken'), role, name);
+            return role;
         }
     }
 
     // ============================================================
-    // ACTUALIZEAZĂ UI-UL CU ROL ȘI NUME
+    // ACTUALIZEAZĂ UI-UL CU ROL ȘI NUME - ÎMBUNĂTĂȚIT
     // ============================================================
     function actualizeazaUI(role, name) {
         const badge = document.getElementById('role-badge');
         const roleText = document.getElementById('role-text');
         const welcomeName = document.getElementById('welcome-name');
+        
+        if (!badge || !roleText || !welcomeName) return;
+        
         const icon = badge.querySelector('i');
         
-        if (role === 'teacher') {
-            badge.className = 'role-badge teacher';
-            icon.className = 'fas fa-chalkboard-teacher';
-            roleText.textContent = 'Profesor';
-            welcomeName.textContent = name || 'Profesor';
-        } else if (role === 'guest') {
-            badge.className = 'role-badge guest';
-            icon.className = 'fas fa-user';
-            roleText.textContent = 'Guest';
-            welcomeName.textContent = name || 'Guest';
-        } else {
-            badge.className = 'role-badge student';
-            icon.className = 'fas fa-user-graduate';
-            roleText.textContent = 'Elev';
-            welcomeName.textContent = name || 'Elev';
+        // Resetează clasele
+        badge.className = 'role-badge';
+        
+        switch(role) {
+            case 'teacher':
+                badge.classList.add('teacher');
+                if (icon) icon.className = 'fas fa-chalkboard-teacher';
+                roleText.textContent = 'Profesor';
+                welcomeName.textContent = name || 'Profesor';
+                break;
+                
+            case 'guest':
+                badge.classList.add('guest');
+                if (icon) icon.className = 'fas fa-user';
+                roleText.textContent = 'Vizitator';
+                welcomeName.textContent = name || 'Vizitator';
+                break;
+                
+            default: // student
+                badge.classList.add('student');
+                if (icon) icon.className = 'fas fa-user-graduate';
+                roleText.textContent = 'Elev';
+                welcomeName.textContent = name || 'Elev';
+                break;
         }
+        
+        console.log(`🎯 UI actualizat: ${role} - ${name}`);
     }
 
     // ============================================================
@@ -863,14 +944,19 @@
         
         if (!title || !desc || !btnText || !btn) return;
         
-        if (role === 'student') {
+        if (role === 'student' || role === 'guest') {
             title.textContent = 'Rezolvă variante';
             desc.textContent = 'Alege o variantă publică sau introdu un cod de acces pentru a începe rezolvarea.';
             btnText.textContent = 'Rezolvă variantă';
             btn.onclick = function() {
+                if (role === 'guest') {
+                    showToast('⚠️ Trebuie să te autentifici pentru a rezolva variante!', 'error');
+                    setTimeout(() => window.location.href = '/login', 1000);
+                    return;
+                }
                 window.location.href = '/creator';
             };
-        } else {
+        } else if (role === 'teacher') {
             title.textContent = 'Creează variante';
             desc.textContent = 'Profesorii pot crea variante personalizate de Bacalaureat cu exerciții proprii, barem și imagini.';
             btnText.textContent = 'Creează variantă';
@@ -881,7 +967,7 @@
     }
 
     // ============================================================
-    // ÎNCARCĂ STATISTICI DIN API
+    // ÎNCARCĂ STATISTICI DIN API - ÎMBUNĂTĂȚIT
     // ============================================================
     async function incarcaStatistici() {
         const token = localStorage.getItem('accessToken');
@@ -890,19 +976,14 @@
         let totalVariante = 0;
         let totalRezolvari = 0;
         let medieNote = 0;
+        let totalResurse = 0;
         
         try {
             // 1. ÎNCARCĂ EXERCIȚIILE DIN API
             try {
-                const headers = {
-                    'Content-Type': 'application/json'
-                };
-                if (token) {
-                    headers['Authorization'] = `Bearer ${token}`;
-                }
                 const response = await fetch('/api/exercitii', {
                     method: 'GET',
-                    headers
+                    headers: getAuthHeaders()
                 });
                 
                 if (response.ok) {
@@ -911,42 +992,30 @@
                         totalExercitii = data.exercitii.length;
                     } else if (Array.isArray(data)) {
                         totalExercitii = data.length;
-                    } else {
-                        for (const key in data) {
-                            if (Array.isArray(data[key]) && data[key].length > 0) {
-                                totalExercitii = data[key].length;
-                                break;
-                            }
-                        }
                     }
                     console.log(`📊 Încărcate ${totalExercitii} exerciții din API`);
+                } else if (response.status === 401) {
+                    // Token invalid - nu mai încercăm să încărcăm date
+                    console.warn('⚠️ Token invalid la /api/exercitii');
                 } else {
-                    console.warn('⚠️ API a returnat status:', response.status);
-                    if (response.status === 401) {
-                        localStorage.removeItem('accessToken');
-                        localStorage.removeItem('rolUtilizator');
-                        localStorage.removeItem('numeUtilizator');
-                        setAuthUI(false);
-                    }
+                    console.warn('⚠️ API /api/exercitii a returnat status:', response.status);
                 }
             } catch (apiError) {
-                console.warn('⚠️ Eroare la API:', apiError);
+                console.warn('⚠️ Eroare la API /api/exercitii:', apiError);
             }
             
-            if (!totalExercitii) {
-                const exercitiiLocal = JSON.parse(localStorage.getItem('exercitiiComunitate')) || [];
-                totalExercitii = exercitiiLocal.length;
-            }
-            
-            // 2. ÎNCARCĂ RESURSELE DIN API (încercăm solicitarea chiar și pentru guest)
+            // 2. ÎNCARCĂ RESURSELE
             try {
-                const headers = { 'Content-Type': 'application/json' };
-                if (token) headers['Authorization'] = `Bearer ${token}`;
-                const response = await fetch('/api/resurse', { method: 'GET', headers });
+                const response = await fetch('/api/resurse', {
+                    method: 'GET',
+                    headers: getAuthHeaders()
+                });
 
                 if (response.ok) {
                     const data = await response.json();
                     const resurse = data.resurse || [];
+                    totalResurse = resurse.length;
+                    
                     // Salvează în localStorage pentru utilizări ulterioare
                     localStorage.setItem('bibliotecaResurse', JSON.stringify(resurse));
 
@@ -955,17 +1024,13 @@
                         badgeResurse.textContent = resurse.length;
                     }
                     console.log(`📊 Încărcate ${resurse.length} resurse din API`);
+                } else if (response.status === 401) {
+                    console.warn('⚠️ Token invalid la /api/resurse');
                 } else {
-                    console.warn('⚠️ API resurse a returnat status:', response.status);
-                    const resurse = JSON.parse(localStorage.getItem('bibliotecaResurse')) || [];
-                    const badgeResurse = document.getElementById('badge-resurse');
-                    if (badgeResurse) badgeResurse.textContent = resurse.length;
+                    console.warn('⚠️ API /api/resurse a returnat status:', response.status);
                 }
             } catch (apiError) {
                 console.warn('⚠️ Eroare la încărcarea resurselor:', apiError);
-                const resurse = JSON.parse(localStorage.getItem('bibliotecaResurse')) || [];
-                const badgeResurse = document.getElementById('badge-resurse');
-                if (badgeResurse) badgeResurse.textContent = resurse.length;
             }
             
             // 3. Variantele din localStorage
@@ -999,21 +1064,26 @@
             }
             
             // 5. Actualizează UI-ul
-            document.getElementById('stat-exercitii').textContent = totalExercitii || 0;
-            document.getElementById('stat-variante').textContent = totalVariante || 0;
-            document.getElementById('stat-rezolvate').textContent = totalRezolvari || 0;
-            document.getElementById('stat-medie').textContent = medieNote.toFixed(2);
-            
+            const statExercitii = document.getElementById('stat-exercitii');
+            const statVariante = document.getElementById('stat-variante');
+            const statRezolvate = document.getElementById('stat-rezolvate');
+            const statMedie = document.getElementById('stat-medie');
             const badgeExercitii = document.getElementById('badge-exercitii');
-            if (badgeExercitii) {
-                badgeExercitii.textContent = totalExercitii || 0;
-            }
+            const badgeResurse = document.getElementById('badge-resurse');
             
-            console.log(`📊 Statistici: ${totalExercitii} exerciții, ${totalVariante} variante, ${totalRezolvari} rezolvări, medie ${medieNote.toFixed(2)}`);
+            if (statExercitii) statExercitii.textContent = totalExercitii || 0;
+            if (statVariante) statVariante.textContent = totalVariante || 0;
+            if (statRezolvate) statRezolvate.textContent = totalRezolvari || 0;
+            if (statMedie) statMedie.textContent = medieNote.toFixed(2);
+            if (badgeExercitii) badgeExercitii.textContent = totalExercitii || 0;
+            if (badgeResurse) badgeResurse.textContent = totalResurse || 0;
+            
+            console.log(`📊 Statistici: ${totalExercitii} exerciții, ${totalResurse} resurse, ${totalVariante} variante, ${totalRezolvari} rezolvări, medie ${medieNote.toFixed(2)}`);
             
         } catch (error) {
             console.error('❌ Eroare la încărcarea statisticilor:', error);
             
+            // Setează valori implicite
             document.getElementById('stat-exercitii').textContent = '0';
             document.getElementById('stat-variante').textContent = '0';
             document.getElementById('stat-rezolvate').textContent = '0';
@@ -1021,44 +1091,63 @@
             
             const badgeExercitii = document.getElementById('badge-exercitii');
             if (badgeExercitii) badgeExercitii.textContent = '0';
-            
-            const badgeResurse = document.getElementById('badge-resurse');
-            if (badgeResurse) {
-                const resurse = JSON.parse(localStorage.getItem('bibliotecaResurse')) || [];
-                badgeResurse.textContent = resurse.length;
-            }
         }
     }
 
     // ============================================================
-    // INIȚIALIZARE
+    // INIȚIALIZARE - ÎMBUNĂTĂȚITĂ
     // ============================================================
     document.addEventListener('DOMContentLoaded', async () => {
+        // 1. Setează tema
         const saved = localStorage.getItem('theme') || 'light';
         document.documentElement.setAttribute('data-theme', saved);
         document.getElementById('theme-icon').className = saved === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
         document.getElementById('theme-text').textContent = saved === 'dark' ? 'Light' : 'Dark';
         
-        await verificaToken();
-        await verificaRol();
+        console.log('🚀 Inițializare dashboard...');
+        
+        // 2. Verifică token-ul
+        const tokenValid = await verificaToken();
+        
+        // 3. Verifică rolul
+        const role = await verificaRol();
+        
+        // 4. Încarcă statisticile
         await incarcaStatistici();
         
-        // Reîncărcăm la fiecare 10 secunde pentru statistici mai "real-time"
-        setInterval(incarcaStatistici, 10000);
+        // 5. Dacă nu este autentificat, afișează un mesaj
+        if (!tokenValid) {
+            const welcomeName = document.getElementById('welcome-name');
+            if (welcomeName) welcomeName.textContent = 'Vizitator';
+        }
+        
+        // 6. Reîncărcăm la fiecare 30 de secunde pentru statistici actualizate
+        setInterval(incarcaStatistici, 30000);
 
-        // Ascultăm schimbările din localStorage (alte tab-uri) și actualizăm imediat
+        // 7. Ascultăm schimbările din localStorage (alte tab-uri)
         window.addEventListener('storage', (e) => {
-            if (e.key && ['exercitiiComunitate','bibliotecaResurse','varianteBac','rezultateElevi'].includes(e.key)) {
+            if (e.key && ['accessToken', 'rolUtilizator', 'numeUtilizator'].includes(e.key)) {
+                console.log('🔄 S-a schimbat starea de autentificare, reîncărcare...');
+                verificaToken();
+                verificaRol();
+                incarcaStatistici();
+            }
+            if (e.key && ['exercitiiComunitate', 'bibliotecaResurse', 'varianteBac', 'rezultateElevi'].includes(e.key)) {
                 incarcaStatistici();
             }
         });
 
-        // Reîmprospătăm statistici când tab-ul devine vizibil (de ex. după minimizare)
+        // 8. Reîmprospătăm statistici când tab-ul devine vizibil
         document.addEventListener('visibilitychange', () => {
-            if (!document.hidden) incarcaStatistici();
+            if (!document.hidden) {
+                console.log('👁️ Tab-ul a devenit vizibil, reîncărcare...');
+                incarcaStatistici();
+            }
         });
+        
+        console.log('✅ Dashboard inițializat complet');
     });
-    </script>
+</script>
 
 </body>
 </html>

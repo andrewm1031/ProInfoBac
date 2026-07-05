@@ -901,6 +901,7 @@ def get_user(payload: dict = Depends(verify_token)):
         raise HTTPException(status_code=500, detail=str(e))
 
 # Adaugă acest endpoint după @app.get("/api/user")
+# Adaugă în backend după @app.get("/api/user")
 @app.get("/api/me")
 async def get_current_user(payload: dict = Depends(verify_token)):
     """Obține informațiile utilizatorului curent din token"""

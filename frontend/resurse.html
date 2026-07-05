@@ -842,7 +842,7 @@
         </div>
     </div>
 
-   <script>
+ <script>
     // ============================================================
     // VARIABILE
     // ============================================================
@@ -917,6 +917,42 @@
 
     function getToken() {
         return localStorage.getItem('accessToken');
+    }
+
+    // ============================================================
+    // TOAST
+    // ============================================================
+    function showToast(message, type = 'success') {
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.transition = 'opacity 0.5s';
+            setTimeout(() => toast.remove(), 500);
+        }, 3000);
+    }
+
+    // ============================================================
+    // LOGOUT - ÎMBUNĂTĂȚIT
+    // ============================================================
+    function logoutUser() {
+        if (confirm('Sigur dorești să te deconectezi?')) {
+            localStorage.removeItem('accessToken');
+            localStorage.removeItem('rolUtilizator');
+            localStorage.removeItem('numeUtilizator');
+            localStorage.removeItem('emailUtilizator');
+            
+            rolUtilizator = 'guest';
+            actualizeazaUI();
+            showToast('👋 Te-ai deconectat cu succes!', 'success');
+            
+            // Reîncarcă pagina pentru a aplica schimbările
+            setTimeout(() => {
+                window.location.href = '/';
+            }, 500);
+        }
     }
 
     // ============================================================
@@ -995,6 +1031,8 @@
         const uploadSection = document.getElementById('upload-section');
         const uploadBtn = document.getElementById('upload-btn');
         const profesorContent = document.getElementById('profesor-content');
+        const logoutBtn = document.getElementById('logout-btn');
+        const loginBtn = document.getElementById('login-btn');
         
         if (!badge) return;
         
@@ -1010,14 +1048,18 @@
                 if (uploadSection) uploadSection.style.display = 'block';
                 if (profesorContent) profesorContent.style.display = 'block';
                 if (uploadBtn) uploadBtn.disabled = false;
+                if (logoutBtn) logoutBtn.style.display = 'inline-flex';
+                if (loginBtn) loginBtn.style.display = 'none';
                 console.log('👨‍🏫 UI actualizat: Profesor');
                 break;
                 
             case 'guest':
                 badge.classList.add('guest');
                 if (icon) icon.className = 'fas fa-user';
-                text.textContent = 'Guest';
+                text.textContent = 'Vizitator';
                 if (uploadSection) uploadSection.style.display = 'none';
+                if (logoutBtn) logoutBtn.style.display = 'none';
+                if (loginBtn) loginBtn.style.display = 'inline-flex';
                 console.log('👤 UI actualizat: Guest');
                 break;
                 
@@ -1026,6 +1068,8 @@
                 if (icon) icon.className = 'fas fa-user-graduate';
                 text.textContent = 'Elev';
                 if (uploadSection) uploadSection.style.display = 'none';
+                if (logoutBtn) logoutBtn.style.display = 'inline-flex';
+                if (loginBtn) loginBtn.style.display = 'none';
                 console.log('🎓 UI actualizat: Elev');
                 break;
         }
@@ -1652,21 +1696,6 @@
     }
 
     // ============================================================
-    // TOAST
-    // ============================================================
-    function showToast(message, type = 'success') {
-        const toast = document.createElement('div');
-        toast.className = `toast ${type}`;
-        toast.textContent = message;
-        document.body.appendChild(toast);
-        setTimeout(() => {
-            toast.style.opacity = '0';
-            toast.style.transition = 'opacity 0.5s';
-            setTimeout(() => toast.remove(), 500);
-        }, 3000);
-    }
-
-    // ============================================================
     // CLOSE PREVIEW
     // ============================================================
     function closePreview() {
@@ -1701,13 +1730,16 @@
 
         console.log('🚀 Inițializare pagină resurse...');
         
-        // 2. Verifică autentificarea și actualizează UI-ul
+        // 2. Adaugă butoanele de login/logout în header
+        adaugaButoaneAutentificare();
+        
+        // 3. Verifică autentificarea și actualizează UI-ul
         await verificaAutentificare();
         
-        // 3. Încarcă resursele
+        // 4. Încarcă resursele
         await incarcaResurse();
 
-        // 4. Configurare upload zone
+        // 5. Configurare upload zone
         const uploadZone = document.getElementById('upload-zone');
         if (uploadZone) {
             uploadZone.addEventListener('click', (e) => {
@@ -1740,7 +1772,7 @@
             });
         }
         
-        // 5. Ascultă evenimente pentru schimbarea rolului
+        // 6. Ascultă evenimente pentru schimbarea rolului
         window.addEventListener('storage', (e) => {
             if (e.key === 'rolUtilizator' || e.key === 'accessToken') {
                 console.log('🔄 S-a schimbat rolul/token-ul, reîncărcare...');
@@ -1748,6 +1780,48 @@
                 incarcaResurse();
             }
         });
+    }
+
+    // ============================================================
+    // ADĂUGĂ BUTOANE DE AUTENTIFICARE ÎN HEADER
+    // ============================================================
+    function adaugaButoaneAutentificare() {
+        const headerActions = document.querySelector('.header-actions');
+        if (!headerActions) return;
+        
+        // Verifică dacă există deja butoanele
+        let loginBtn = document.getElementById('login-btn');
+        let logoutBtn = document.getElementById('logout-btn');
+        
+        if (!loginBtn) {
+            loginBtn = document.createElement('button');
+            loginBtn.id = 'login-btn';
+            loginBtn.className = 'btn btn-outline';
+            loginBtn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Autentificare';
+            loginBtn.onclick = () => window.location.href = '/login';
+            loginBtn.style.display = 'none';
+            headerActions.appendChild(loginBtn);
+        }
+        
+        if (!logoutBtn) {
+            logoutBtn = document.createElement('button');
+            logoutBtn.id = 'logout-btn';
+            logoutBtn.className = 'btn btn-danger';
+            logoutBtn.innerHTML = '<i class="fas fa-sign-out-alt"></i> Logout';
+            logoutBtn.onclick = logoutUser;
+            logoutBtn.style.display = 'none';
+            headerActions.appendChild(logoutBtn);
+        }
+        
+        // Actualizează vizibilitatea în funcție de rol
+        const token = getToken();
+        if (token) {
+            loginBtn.style.display = 'none';
+            logoutBtn.style.display = 'inline-flex';
+        } else {
+            loginBtn.style.display = 'inline-flex';
+            logoutBtn.style.display = 'none';
+        }
     }
 
     // ============================================================

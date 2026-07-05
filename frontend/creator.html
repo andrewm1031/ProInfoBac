@@ -933,1389 +933,1508 @@
     </div>
 
     <script>
-        // ============================================================
-        // VARIABILE GLOBALE
-        // ============================================================
-        let idCounter = 0;
-        let variantePublicate = JSON.parse(localStorage.getItem('varianteBac')) || [];
-        let rezultateElevi = JSON.parse(localStorage.getItem('rezultateElevi')) || {};
-        let variantaCurentaElev = null;
-        let rolUtilizator = 'guest';
-        let numeUtilizator = 'Guest';
-        let idCounterS1 = 0;
-        let idCounterS2 = 0;
-        let idCounterS3 = 0;
+    // ============================================================
+    // VARIABILE GLOBALE
+    // ============================================================
+    let idCounter = 0;
+    let variantePublicate = JSON.parse(localStorage.getItem('varianteBac')) || [];
+    let rezultateElevi = JSON.parse(localStorage.getItem('rezultateElevi')) || {};
+    let variantaCurentaElev = null;
+    let rolUtilizator = 'guest';
+    let numeUtilizator = 'Guest';
+    let idCounterS1 = 0;
+    let idCounterS2 = 0;
+    let idCounterS3 = 0;
+    let userId = null;
 
-        // ============================================================
-        // TOGGLE THEME
-        // ============================================================
-        function toggleTheme() {
-            const html = document.documentElement;
-            const current = html.getAttribute('data-theme');
-            const next = current === 'dark' ? 'light' : 'dark';
-            html.setAttribute('data-theme', next);
-            document.getElementById('theme-icon').className = next === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
-            document.getElementById('theme-text').textContent = next === 'dark' ? 'Light' : 'Dark';
-            localStorage.setItem('theme', next);
+    // ============================================================
+    // GET AUTH HEADERS
+    // ============================================================
+    function getAuthHeaders() {
+        const token = localStorage.getItem('accessToken');
+        const headers = {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Pragma': 'no-cache',
+            'Expires': '0'
+        };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+        return headers;
+    }
+
+    // ============================================================
+    // TOGGLE THEME
+    // ============================================================
+    function toggleTheme() {
+        const html = document.documentElement;
+        const current = html.getAttribute('data-theme');
+        const next = current === 'dark' ? 'light' : 'dark';
+        html.setAttribute('data-theme', next);
+        document.getElementById('theme-icon').className = next === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+        document.getElementById('theme-text').textContent = next === 'dark' ? 'Light' : 'Dark';
+        localStorage.setItem('theme', next);
+    }
+
+    // ============================================================
+    // TOAST
+    // ============================================================
+    function showToast(message, type = 'success') {
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.textContent = message;
+        if (type === 'error') {
+            toast.style.borderLeftColor = 'var(--danger)';
+        } else if (type === 'warning') {
+            toast.style.borderLeftColor = 'var(--warning)';
+        }
+        document.body.appendChild(toast);
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.transition = 'opacity 0.5s';
+            setTimeout(() => toast.remove(), 500);
+        }, 3000);
+    }
+
+    // ============================================================
+    // VERIFICĂ AUTENTIFICAREA
+    // ============================================================
+    async function verificaAutentificare() {
+        const token = localStorage.getItem('accessToken');
+        if (!token) {
+            rolUtilizator = 'guest';
+            numeUtilizator = 'Vizitator';
+            return false;
         }
 
-        document.addEventListener('DOMContentLoaded', async () => {
-            const saved = localStorage.getItem('theme') || 'light';
-            document.documentElement.setAttribute('data-theme', saved);
-            document.getElementById('theme-icon').className = saved === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
-            document.getElementById('theme-text').textContent = saved === 'dark' ? 'Light' : 'Dark';
+        try {
+            const response = await fetch('/api/verify-token', {
+                method: 'GET',
+                headers: getAuthHeaders()
+            });
             
-            await verificaRol();
-            
-            // Inițializare exerciții doar pentru profesor
-            if (rolUtilizator === 'teacher') {
-                for (let i = 0; i < 5; i++) adaugaExercitiuS1();
-                for (let i = 0; i < 3; i++) adaugaExercitiuS2();
-                for (let i = 0; i < 3; i++) adaugaExercitiuS3();
-                incarcaVarianteSelectRezultate();
-                incarcaVarianteLista();
-            }
-            
-            incarcaVariantePublice();
-            incarcaRezultateElev();
-            
-            updateToggleStatus();
-        });
-
-        function logoutUser() {
-            try {
+            if (response.ok) {
+                return true;
+            } else {
                 localStorage.removeItem('accessToken');
                 localStorage.removeItem('rolUtilizator');
                 localStorage.removeItem('numeUtilizator');
-                localStorage.removeItem('emailUtilizator');
-                sessionStorage.clear();
-            } catch (e) {
-                console.warn('Logout warning:', e);
+                rolUtilizator = 'guest';
+                numeUtilizator = 'Vizitator';
+                return false;
             }
-            window.location.replace('/');
+        } catch (error) {
+            console.error('❌ Eroare la verificare token:', error);
+            return false;
         }
+    }
 
-        // ============================================================
-        // UPDATE TOGGLE STATUS
-        // ============================================================
-        function updateToggleStatus() {
-            const checkbox = document.getElementById('varianta-publica');
-            const statusLabel = document.getElementById('toggle-status-label');
-            const vizibilitateText = document.getElementById('vizibilitate-text');
-            
-            if (!checkbox) return;
-            
-            if (checkbox.checked) {
-                statusLabel.textContent = '🌍 Publică';
-                statusLabel.className = 'toggle-status public';
-                vizibilitateText.textContent = '✅ Varianta va fi vizibilă pentru toți elevii fără cod de acces.';
-                vizibilitateText.style.color = 'var(--success)';
-            } else {
-                statusLabel.textContent = '🔒 Privată';
-                statusLabel.className = 'toggle-status private';
-                vizibilitateText.textContent = '🔒 Varianta va fi privată. Elevii vor avea nevoie de un cod de acces.';
-                vizibilitateText.style.color = 'var(--warning)';
-            }
-        }
-
-        function setPublic(val) {
-            document.getElementById('varianta-publica').checked = val;
-            updateToggleStatus();
-        }
-
-        // ============================================================
-        // VERIFICĂ ROLUL UTILIZATORULUI
-        // ============================================================
-        async function verificaRol() {
-            try {
-                const response = await fetch('/api/user', {
-                    method: 'GET',
-                    headers: { 'Content-Type': 'application/json' }
-                });
-                
-                if (response.ok) {
-                    const data = await response.json();
-                    rolUtilizator = data.role || 'student';
-                    numeUtilizator = data.name || data.email || 'Guest';
-                } else {
-                    const savedRole = localStorage.getItem('rolUtilizator');
-                    rolUtilizator = savedRole || 'guest';
-                    numeUtilizator = localStorage.getItem('numeUtilizator') || 'Guest';
-                }
-            } catch (error) {
-                const savedRole = localStorage.getItem('rolUtilizator');
-                rolUtilizator = savedRole || 'guest';
-                numeUtilizator = localStorage.getItem('numeUtilizator') || 'Guest';
-            }
-            
-            // Actualizăm UI-ul în funcție de rol
+    // ============================================================
+    // VERIFICĂ ROLUL UTILIZATORULUI - ÎMBUNĂTĂȚIT
+    // ============================================================
+    async function verificaRol() {
+        const token = localStorage.getItem('accessToken');
+        
+        if (!token) {
+            rolUtilizator = 'guest';
+            numeUtilizator = 'Vizitator';
             actualizeazaUIInFunctieDeRol();
+            return;
         }
 
-        // ============================================================
-        // ACTUALIZEAZĂ UI-UL ÎN FUNCȚIE DE ROL
-        // ============================================================
-        function actualizeazaUIInFunctieDeRol() {
-            const roleBadge = document.getElementById('role-badge');
-            const roleText = document.getElementById('role-text');
-            const pageTitle = document.getElementById('page-title');
-            const pageDescription = document.getElementById('page-description');
-            const pageBreadcrumb = document.getElementById('page-breadcrumb');
-            const headerSubtitle = document.getElementById('header-subtitle');
-            const headerIcon = document.getElementById('header-icon');
-            const publicaBtnText = document.getElementById('publica-btn-text');
+        try {
+            const response = await fetch('/api/me', {
+                method: 'GET',
+                headers: getAuthHeaders()
+            });
             
-            if (rolUtilizator === 'teacher') {
-                // PROFESOR
-                roleBadge.className = 'role-badge teacher';
-                roleBadge.querySelector('i').className = 'fas fa-chalkboard-teacher';
-                roleText.textContent = 'Profesor';
-                
-                pageTitle.innerHTML = '<i class="fas fa-pen-fancy" style="color:var(--primary);"></i> Creează Variantă Bac';
-                pageDescription.textContent = 'Profesorii pot crea variante complete de Bacalaureat cu exerciții personalizate și barem.';
-                pageBreadcrumb.textContent = 'Dashboard / Creator';
-                headerSubtitle.textContent = '· Creator Variante';
-                headerIcon.className = 'fas fa-chalkboard-teacher';
-                publicaBtnText.textContent = 'Publică Varianta';
-                
-                // Ascundem tab-urile de elev
-                document.getElementById('tab-elev').classList.add('hidden-tab');
-                document.getElementById('tab-rezultate-elev').classList.add('hidden-tab');
-                
-                // Arătăm tab-urile de profesor
-                document.getElementById('tab-profesor').classList.remove('hidden-tab');
-                document.getElementById('tab-variante').classList.remove('hidden-tab');
-                document.getElementById('tab-rezultate').classList.remove('hidden-tab');
-                
-                // Actualizăm textele tab-urilor de profesor
-                document.getElementById('tab-profesor-text').textContent = 'Profesor - Creează';
-                document.getElementById('tab-variante-text').textContent = 'Variantele mele';
-                document.getElementById('tab-rezultate-text').textContent = 'Rezultate';
-                document.getElementById('variante-lista-title').textContent = 'Variantele mele publicate';
-                document.getElementById('rezultate-title').textContent = 'Rezultatele elevilor';
-                
-                // Dacă suntem pe un tab de elev, trecem la profesor
-                if (document.getElementById('tab-elev-content').classList.contains('active') ||
-                    document.getElementById('tab-rezultate-elev-content').classList.contains('active')) {
-                    switchTab('profesor');
-                }
-                
-            } else if (rolUtilizator === 'guest') {
-                // GUEST
-                roleBadge.className = 'role-badge guest';
-                roleBadge.querySelector('i').className = 'fas fa-user';
-                roleText.textContent = 'Guest';
-
-                pageTitle.innerHTML = '<i class="fas fa-pencil-alt" style="color:var(--warning);"></i> Rezolvă Variantă Bac';
-                pageDescription.textContent = 'Guest poate vizualiza și rezolva variante publice. Conectează-te pentru a salva progresul.';
-                pageBreadcrumb.textContent = 'Dashboard / Rezolvă variante';
-                headerSubtitle.textContent = '· Rezolvă Variante';
-                headerIcon.className = 'fas fa-user';
-                publicaBtnText.textContent = 'Rezolvă Varianta';
-
-                // Ascundem tab-urile de profesor
-                document.getElementById('tab-profesor').classList.add('hidden-tab');
-                document.getElementById('tab-variante').classList.add('hidden-tab');
-                document.getElementById('tab-rezultate').classList.add('hidden-tab');
-
-                // Arătăm tab-urile de elev
-                document.getElementById('tab-elev').classList.remove('hidden-tab');
-                document.getElementById('tab-rezultate-elev').classList.remove('hidden-tab');
-
-                // Actualizăm textele tab-urilor de elev
-                document.getElementById('tab-elev-text').textContent = 'Guest - Rezolvă';
-                document.getElementById('tab-rezultate-elev-text').textContent = 'Rezultatele mele';
-
-                // Dacă suntem pe un tab de profesor, trecem la elev
-                if (document.getElementById('tab-profesor-content').classList.contains('active') ||
-                    document.getElementById('tab-variante-content').classList.contains('active') ||
-                    document.getElementById('tab-rezultate-content').classList.contains('active')) {
-                    switchTab('elev');
-                }
-
+            if (response.ok) {
+                const data = await response.json();
+                rolUtilizator = data.role || 'student';
+                numeUtilizator = data.username || data.email || 'Utilizator';
+                userId = data.id;
+                localStorage.setItem('rolUtilizator', rolUtilizator);
+                localStorage.setItem('numeUtilizator', numeUtilizator);
+            } else if (response.status === 401) {
+                localStorage.removeItem('accessToken');
+                localStorage.removeItem('rolUtilizator');
+                localStorage.removeItem('numeUtilizator');
+                rolUtilizator = 'guest';
+                numeUtilizator = 'Vizitator';
+                showToast('⚠️ Sesiune expirată!', 'error');
+                setTimeout(() => {
+                    window.location.href = '/login';
+                }, 1500);
             } else {
-                // ELEV
-                roleBadge.className = 'role-badge student';
-                roleBadge.querySelector('i').className = 'fas fa-user-graduate';
-                roleText.textContent = 'Elev';
-
-                pageTitle.innerHTML = '<i class="fas fa-pencil-alt" style="color:var(--warning);"></i> Rezolvă Variantă Bac';
-                pageDescription.textContent = 'Elevii pot rezolva variantele create de profesori și își pot vedea rezultatele.';
-                pageBreadcrumb.textContent = 'Dashboard / Rezolvă variante';
-                headerSubtitle.textContent = '· Rezolvă Variante';
-                headerIcon.className = 'fas fa-user-graduate';
-                publicaBtnText.textContent = 'Rezolvă Varianta';
-
-                // Ascundem tab-urile de profesor
-                document.getElementById('tab-profesor').classList.add('hidden-tab');
-                document.getElementById('tab-variante').classList.add('hidden-tab');
-                document.getElementById('tab-rezultate').classList.add('hidden-tab');
-
-                // Arătăm tab-urile de elev
-                document.getElementById('tab-elev').classList.remove('hidden-tab');
-                document.getElementById('tab-rezultate-elev').classList.remove('hidden-tab');
-
-                // Actualizăm textele tab-urilor de elev
-                document.getElementById('tab-elev-text').textContent = 'Elev - Rezolvă';
-                document.getElementById('tab-rezultate-elev-text').textContent = 'Rezultatele mele';
-
-                // Dacă suntem pe un tab de profesor, trecem la elev
-                if (document.getElementById('tab-profesor-content').classList.contains('active') ||
-                    document.getElementById('tab-variante-content').classList.contains('active') ||
-                    document.getElementById('tab-rezultate-content').classList.contains('active')) {
-                    switchTab('elev');
-                }
+                rolUtilizator = localStorage.getItem('rolUtilizator') || 'guest';
+                numeUtilizator = localStorage.getItem('numeUtilizator') || 'Vizitator';
             }
+        } catch (error) {
+            console.error('❌ Eroare la verificare rol:', error);
+            rolUtilizator = localStorage.getItem('rolUtilizator') || 'guest';
+            numeUtilizator = localStorage.getItem('numeUtilizator') || 'Vizitator';
         }
-
-        // ============================================================
-        // FUNCȚIE PENTRU ÎNCĂRCARE IMAGINE
-        // ============================================================
-        function setupImageUpload(inputId, previewId, removeId) {
-            const input = document.getElementById(inputId);
-            const preview = document.getElementById(previewId);
-            const removeBtn = document.getElementById(removeId);
-            
-            if (!input) return;
-            
-            input.addEventListener('change', function(e) {
-                const file = this.files[0];
-                if (file) {
-                    const reader = new FileReader();
-                    reader.onload = function(event) {
-                        preview.innerHTML = `<img src="${event.target.result}" alt="Imagine exercițiu">`;
-                        preview.style.display = 'block';
-                        if (removeBtn) removeBtn.style.display = 'inline';
-                    };
-                    reader.readAsDataURL(file);
-                }
-            });
-            
-            if (removeBtn) {
-                removeBtn.addEventListener('click', function() {
-                    input.value = '';
-                    preview.innerHTML = '';
-                    preview.style.display = 'none';
-                    this.style.display = 'none';
-                });
-            }
-        }
-
-        // ============================================================
-        // FUNCȚII EXERCIȚII - SUBIECTUL I
-        // ============================================================
-        function adaugaExercitiuS1() {
-            const container = document.getElementById('s1-container');
-            const idx = container.children.length + 1;
-            const counter = idCounterS1++;
-            const div = document.createElement('div');
-            div.className = 'exercitiu-item';
-            div.id = 's1-' + counter;
-            div.innerHTML = `
-                <div class="exercitiu-header">
-                    <span class="nr">#${idx}</span>
-                    <button class="btn btn-danger btn-sm" onclick="stergeExercitiu('s1-${counter}')">
-                        <i class="fas fa-trash"></i>
-                    </button>
-                </div>
-                <div class="form-group">
-                    <label><i class="fas fa-question-circle"></i> Enunț</label>
-                    <textarea class="form-control" placeholder="Scrie întrebarea aici...">Care dintre următoarele afirmații este corectă?</textarea>
-                </div>
-                <div class="form-group">
-                    <label><i class="fas fa-image"></i> Imagine (opțional)</label>
-                    <div class="image-upload-container">
-                        <div class="preview" id="preview-s1-${counter}"></div>
-                        <div class="file-input-wrapper">
-                            <label class="file-label" for="image-s1-${counter}">
-                                <i class="fas fa-upload"></i> Încarcă imagine
-                            </label>
-                            <input type="file" id="image-s1-${counter}" accept="image/*" />
-                            <span class="remove-image" id="remove-s1-${counter}">✕ Elimină</span>
-                        </div>
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label><i class="fas fa-list-ul"></i> Opțiuni</label>
-                    <div class="optiuni-grid">
-                        <div class="optiune-item"><span>A)</span> <input type="text" placeholder="Opțiunea A" value="Opțiunea A" /></div>
-                        <div class="optiune-item"><span>B)</span> <input type="text" placeholder="Opțiunea B" value="Opțiunea B" /></div>
-                        <div class="optiune-item"><span>C)</span> <input type="text" placeholder="Opțiunea C" value="Opțiunea C" /></div>
-                        <div class="optiune-item"><span>D)</span> <input type="text" placeholder="Opțiunea D" value="Opțiunea D" /></div>
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label><i class="fas fa-check-circle" style="color:var(--success);"></i> Răspuns corect</label>
-                    <select class="form-control" style="width:150px;">
-                        <option value="0">A</option>
-                        <option value="1">B</option>
-                        <option value="2">C</option>
-                        <option value="3">D</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label><i class="fas fa-lightbulb" style="color:var(--warning);"></i> Hint (opțional)</label>
-                    <input class="form-control" placeholder="Hint pentru elev..." value="Gândește-te la definiția conceptului." />
-                </div>
-            `;
-            container.appendChild(div);
-            setupImageUpload(`image-s1-${counter}`, `preview-s1-${counter}`, `remove-s1-${counter}`);
-        }
-
-        // ============================================================
-        // FUNCȚII EXERCIȚII - SUBIECTUL II
-        // ============================================================
-        function adaugaExercitiuS2() {
-            const container = document.getElementById('s2-container');
-            const idx = container.children.length + 1;
-            const counter = idCounterS2++;
-            const div = document.createElement('div');
-            div.className = 'exercitiu-item';
-            div.id = 's2-' + counter;
-            const isFirst = (idx === 1);
-            div.innerHTML = `
-                <div class="exercitiu-header">
-                    <span class="nr">#${idx}</span>
-                    <button class="btn btn-danger btn-sm" onclick="stergeExercitiu('s2-${counter}')">
-                        <i class="fas fa-trash"></i>
-                    </button>
-                </div>
-                <div class="form-group">
-                    <label><i class="fas fa-question-circle"></i> Enunț</label>
-                    <textarea class="form-control" placeholder="Scrie enunțul problemei...">${isFirst ? 
-                        'Algoritmul alăturat este reprezentat în pseudocod.\nS-a notat cu a%b restul împărțirii numărului natural a la numărul natural nenul b și cu [c] partea întreagă a numărului real c.\n\na. Scrieți valorile afișate dacă se citește numărul 240107.\nb. Scrieți cel mai mic și cel mai mare număr din intervalul [10^5, 10^6), cu cifre distincte...\nc. Scrieți programul C/C++ corespunzător algoritmului dat.\nd. Scrieți în pseudocod un algoritm echivalent cu cel dat...' : 
-                        'Scrieți enunțul pentru această problemă...'}</textarea>
-                </div>
-                <div class="form-group">
-                    <label><i class="fas fa-image"></i> Imagine (opțional)</label>
-                    <div class="image-upload-container">
-                        <div class="preview" id="preview-s2-${counter}"></div>
-                        <div class="file-input-wrapper">
-                            <label class="file-label" for="image-s2-${counter}">
-                                <i class="fas fa-upload"></i> Încarcă imagine
-                            </label>
-                            <input type="file" id="image-s2-${counter}" accept="image/*" />
-                            <span class="remove-image" id="remove-s2-${counter}">✕ Elimină</span>
-                        </div>
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label><i class="fas fa-check-circle" style="color:var(--success);"></i> Barem (rezolvarea corectă)</label>
-                    <textarea class="form-control" placeholder="Scrie rezolvarea corectă...">${isFirst ? 
-                        'a) 0 0 0 1 1\nb) Cel mai mic: 102345, Cel mai mare: 987654\nc) Vezi programul C/C++ mai jos...\nd) Algoritmul echivalent cu test final...' : 
-                        'Rezolvarea corectă aici...'}</textarea>
-                </div>
-                <div class="form-group">
-                    <label><i class="fas fa-tag"></i> Tip</label>
-                    <select class="form-control" ${isFirst ? 'disabled' : ''}>
-                        <option value="pseudocod" ${isFirst ? 'selected' : ''}>Pseudocod</option>
-                        <option value="cod" ${!isFirst ? 'selected' : ''}>Cod C/C++</option>
-                        <option value="siruri">Șiruri de caractere</option>
-                    </select>
-                    ${isFirst ? '<small style="color:var(--text-secondary); font-size:0.75rem; display:block; margin-top:0.2rem;">🔒 Primul exercițiu este de tip Pseudocod (conform modelului Bac)</small>' : ''}
-                </div>
-                <div class="form-group">
-                    <label><i class="fas fa-lightbulb" style="color:var(--warning);"></i> Hint (opțional)</label>
-                    <input class="form-control" placeholder="Hint pentru elev..." value="${isFirst ? 'Urmărește execuția algoritmului pas cu pas.' : 'Gândește-te la structura algoritmului.'}" />
-                </div>
-            `;
-            container.appendChild(div);
-            setupImageUpload(`image-s2-${counter}`, `preview-s2-${counter}`, `remove-s2-${counter}`);
-        }
-
-        // ============================================================
-        // FUNCȚII EXERCIȚII - SUBIECTUL III
-        // ============================================================
-        function adaugaExercitiuS3() {
-            const container = document.getElementById('s3-container');
-            const idx = container.children.length + 1;
-            const counter = idCounterS3++;
-            const isThird = idx === 3;
-            const div = document.createElement('div');
-            div.className = 'exercitiu-item';
-            div.id = 's3-' + counter;
-            div.dataset.tip = isThird ? 'subpuncte' : 'normal';
-            div.innerHTML = `
-                <div class="exercitiu-header">
-                    <span class="nr">#${idx}</span>
-                    <button class="btn btn-danger btn-sm" onclick="stergeExercitiu('s3-${counter}')">
-                        <i class="fas fa-trash"></i>
-                    </button>
-                </div>
-                <div class="form-group">
-                    <label><i class="fas fa-question-circle"></i> ${isThird ? 'Cerința exercițiului 3' : 'Cerința problemei'}</label>
-                    <textarea class="form-control" placeholder="Scrie cerința problemei...">${isThird ? 'Scrieți un program C/C++ care rezolvă problema și răspundeți la punctul a și punctul b.' : 'Scrieți un program C/C++ care citește un număr n și afișează toți divizorii săi.'}</textarea>
-                </div>
-                <div class="form-group">
-                    <label><i class="fas fa-image"></i> Imagine (opțional)</label>
-                    <div class="image-upload-container">
-                        <div class="preview" id="preview-s3-${counter}"></div>
-                        <div class="file-input-wrapper">
-                            <label class="file-label" for="image-s3-${counter}">
-                                <i class="fas fa-upload"></i> Încarcă imagine
-                            </label>
-                            <input type="file" id="image-s3-${counter}" accept="image/*" />
-                            <span class="remove-image" id="remove-s3-${counter}">✕ Elimină</span>
-                        </div>
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label><i class="fas fa-lightbulb" style="color:var(--warning);"></i> Hint</label>
-                    <input class="form-control" placeholder="Hint pentru elev..." value="${isThird ? 'Analizează cerința și completează mai întâi punctul a, apoi programul C++ pentru punctul b.' : 'Parcurge numerele de la 1 la n/2.'}" />
-                </div>
-                ${isThird ? `
-                <div class="form-group">
-                    <label><i class="fas fa-rocket" style="color:var(--primary);"></i> Punctul a. De ce este algoritmul eficient?</label>
-                    <textarea class="form-control" placeholder="Scrie explicația pentru punctul a...">Algoritmul este eficient deoarece...</textarea>
-                </div>
-                <div class="form-group">
-                    <label><i class="fas fa-check-circle" style="color:var(--success);"></i> Punctul b. Program C++</label>
-                    <textarea class="form-control" style="font-family:'JetBrains Mono',monospace;" placeholder="Scrie soluția completă...">#include &lt;iostream&gt;
-using namespace std;
-
-int main() {
-    int n;
-    cin >> n;
-    for(int i=1; i<=n/2; i++) {
-        if(n % i == 0) cout << i << " ";
+        
+        actualizeazaUIInFunctieDeRol();
     }
-    cout << n;
-    return 0;
-}</textarea>
-                </div>
-                ` : `
-                <div class="form-group">
-                    <label><i class="fas fa-check-circle" style="color:var(--success);"></i> Soluția (cod C++)</label>
-                    <textarea class="form-control" style="font-family:'JetBrains Mono',monospace;" placeholder="Scrie soluția completă...">#include &lt;iostream&gt;
-using namespace std;
 
-int main() {
-    int n;
-    cin >> n;
-    for(int i=1; i<=n/2; i++) {
-        if(n % i == 0) cout << i << " ";
+    // ============================================================
+    // LOGOUT - ÎMBUNĂTĂȚIT
+    // ============================================================
+    function logoutUser() {
+        if (confirm('Sigur dorești să te deconectezi?')) {
+            localStorage.removeItem('accessToken');
+            localStorage.removeItem('rolUtilizator');
+            localStorage.removeItem('numeUtilizator');
+            localStorage.removeItem('emailUtilizator');
+            
+            rolUtilizator = 'guest';
+            numeUtilizator = 'Vizitator';
+            
+            // Reîncarcă pagina pentru a aplica schimbările
+            window.location.href = '/';
+        }
     }
-    cout << n;
-    return 0;
-}</textarea>
-                </div>
-                `}
-                <div class="form-group">
-                    <label><i class="fas fa-info-circle"></i> Punctaj</label>
-                    <input class="form-control" type="number" value="${isThird ? '20' : '15'}" style="width:100px;" />
-                </div>
-            `;
-            container.appendChild(div);
-            setupImageUpload(`image-s3-${counter}`, `preview-s3-${counter}`, `remove-s3-${counter}`);
-        }
 
-        // ============================================================
-        // STERGE EXERCIȚIU
-        // ============================================================
-        function stergeExercitiu(id) {
-            const el = document.getElementById(id);
-            if (el && confirm('Sigur dorești să ștergi acest exercițiu?')) {
-                el.remove();
-                const container = el.parentElement;
-                const items = container.querySelectorAll('.exercitiu-item');
-                items.forEach((item, idx) => {
-                    const nr = item.querySelector('.nr');
-                    if (nr) nr.textContent = '#' + (idx + 1);
-                });
-            }
-        }
-
-        // ============================================================
-        // TAB-URI
-        // ============================================================
-        function switchTab(tab) {
-            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-            const tabBtn = document.getElementById('tab-' + tab);
-            if (tabBtn) tabBtn.classList.add('active');
+    // ============================================================
+    // ACTUALIZEAZĂ UI-UL ÎN FUNCȚIE DE ROL - ÎMBUNĂTĂȚIT
+    // ============================================================
+    function actualizeazaUIInFunctieDeRol() {
+        const roleBadge = document.getElementById('role-badge');
+        const roleText = document.getElementById('role-text');
+        const pageTitle = document.getElementById('page-title');
+        const pageDescription = document.getElementById('page-description');
+        const pageBreadcrumb = document.getElementById('page-breadcrumb');
+        const headerSubtitle = document.getElementById('header-subtitle');
+        const headerIcon = document.getElementById('header-icon');
+        const publicaBtnText = document.getElementById('publica-btn-text');
+        
+        // Ascundem toate tab-urile mai întâi
+        document.querySelectorAll('.tab').forEach(t => t.classList.add('hidden-tab'));
+        
+        if (rolUtilizator === 'teacher') {
+            // PROFESOR
+            roleBadge.className = 'role-badge teacher';
+            roleBadge.querySelector('i').className = 'fas fa-chalkboard-teacher';
+            roleText.textContent = 'Profesor';
             
-            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
-            const content = document.getElementById('tab-' + tab + '-content');
-            if (content) content.classList.add('active');
+            pageTitle.innerHTML = '<i class="fas fa-pen-fancy" style="color:var(--primary);"></i> Creează Variantă Bac';
+            pageDescription.textContent = 'Profesorii pot crea variante complete de Bacalaureat cu exerciții personalizate și barem.';
+            pageBreadcrumb.textContent = 'Dashboard / Creator';
+            headerSubtitle.textContent = '· Creator Variante';
+            headerIcon.className = 'fas fa-chalkboard-teacher';
+            publicaBtnText.textContent = 'Publică Varianta';
             
-            if (tab === 'rezultate') incarcaVarianteSelectRezultate();
-            if (tab === 'variante') incarcaVarianteLista();
-            if (tab === 'elev') incarcaVariantePublice();
-            if (tab === 'rezultate-elev') incarcaRezultateElev();
-        }
-
-        // ============================================================
-        // ÎNCARCĂ VARIANTE PUBLICE
-        // ============================================================
-        function incarcaVariantePublice() {
-            const select = document.getElementById('varianta-select-publica');
-            if (!select) return;
+            // Arătăm tab-urile de profesor
+            document.getElementById('tab-profesor').classList.remove('hidden-tab');
+            document.getElementById('tab-variante').classList.remove('hidden-tab');
+            document.getElementById('tab-rezultate').classList.remove('hidden-tab');
             
-            select.innerHTML = '<option value="">-- Selectează o variantă publică --</option>';
-            
-            const variantePublice = variantePublicate.filter(v => v.publica === true);
-            variantePublice.forEach(v => {
-                const opt = document.createElement('option');
-                opt.value = v.id;
-                opt.textContent = `${v.titlu} (${v.an}) - ${v.s1.length + v.s2.length + v.s3.length} exerciții`;
-                select.appendChild(opt);
-            });
-        }
-
-        // ============================================================
-        // ELEV - ÎNCARCĂ VARIANTĂ PUBLICĂ
-        // ============================================================
-        function incarcaVariantaPublica() {
-            const select = document.getElementById('varianta-select-publica');
-            const id = parseInt(select.value);
-            
-            if (!id) {
-                document.getElementById('elev-rezolvare-container').innerHTML = `
-                    <div class="empty-state">
-                        <i class="fas fa-file-alt"></i>
-                        <p>Selectează o variantă publică pentru a începe rezolvarea.</p>
-                    </div>
-                `;
-                document.getElementById('btn-trimite-elev').style.display = 'none';
-                return;
+            // Dacă suntem pe un tab de elev, trecem la profesor
+            if (document.getElementById('tab-elev-content').classList.contains('active') ||
+                document.getElementById('tab-rezultate-elev-content').classList.contains('active')) {
+                switchTab('profesor');
             }
             
-            const varianta = variantePublicate.find(v => v.id === id);
-            if (!varianta) return;
+        } else {
+            // ELEV sau GUEST
+            const isGuest = rolUtilizator === 'guest';
             
-            if (!varianta.publica) {
-                showToast('⚠️ Această variantă este privată. Introdu codul de acces.');
-                return;
+            roleBadge.className = isGuest ? 'role-badge guest' : 'role-badge student';
+            roleBadge.querySelector('i').className = isGuest ? 'fas fa-user' : 'fas fa-user-graduate';
+            roleText.textContent = isGuest ? 'Vizitator' : 'Elev';
+            
+            pageTitle.innerHTML = '<i class="fas fa-pencil-alt" style="color:var(--warning);"></i> Rezolvă Variantă Bac';
+            pageDescription.textContent = isGuest ? 
+                'Vizitatorii pot vizualiza și rezolva variante publice. Conectează-te pentru a salva progresul.' : 
+                'Elevii pot rezolva variantele create de profesori și își pot vedea rezultatele.';
+            pageBreadcrumb.textContent = 'Dashboard / Rezolvă variante';
+            headerSubtitle.textContent = '· Rezolvă Variante';
+            headerIcon.className = isGuest ? 'fas fa-user' : 'fas fa-user-graduate';
+            publicaBtnText.textContent = 'Rezolvă Varianta';
+            
+            // Arătăm tab-urile de elev
+            document.getElementById('tab-elev').classList.remove('hidden-tab');
+            document.getElementById('tab-rezultate-elev').classList.remove('hidden-tab');
+            
+            // Dacă suntem pe un tab de profesor, trecem la elev
+            if (document.getElementById('tab-profesor-content').classList.contains('active') ||
+                document.getElementById('tab-variante-content').classList.contains('active') ||
+                document.getElementById('tab-rezultate-content').classList.contains('active')) {
+                switchTab('elev');
             }
-            
-            variantaCurentaElev = varianta;
-            afiseazaVariantaElev(varianta);
-            document.getElementById('btn-trimite-elev').style.display = 'inline-flex';
-            showToast('✅ Varianta publică încărcată cu succes!');
         }
-
-        // ============================================================
-        // ELEV - ÎNCARCĂ VARIANTĂ DUPĂ COD
-        // ============================================================
-        function incarcaVariantaDupaCod() {
-            const cod = document.getElementById('cod-acces-elev').value.trim().toUpperCase();
+        
+        // Actualizăm textul tab-urilor în funcție de rol
+        document.getElementById('tab-profesor-text').textContent = rolUtilizator === 'teacher' ? 'Profesor - Creează' : 'Profesor (inactiv)';
+        document.getElementById('tab-variante-text').textContent = rolUtilizator === 'teacher' ? 'Variantele mele' : 'Variante (inactiv)';
+        document.getElementById('tab-rezultate-text').textContent = rolUtilizator === 'teacher' ? 'Rezultate' : 'Rezultate (inactiv)';
+        document.getElementById('tab-elev-text').textContent = rolUtilizator === 'teacher' ? 'Elev (inactiv)' : 'Rezolvă';
+        document.getElementById('tab-rezultate-elev-text').textContent = rolUtilizator === 'teacher' ? 'Rezultate (inactiv)' : 'Rezultatele mele';
+        
+        document.getElementById('variante-lista-title').textContent = rolUtilizator === 'teacher' ? 'Variantele mele publicate' : 'Variante disponibile';
+        document.getElementById('rezultate-title').textContent = rolUtilizator === 'teacher' ? 'Rezultatele elevilor' : 'Rezultate';
+        
+        // Dacă este guest, afișează un mesaj
+        if (rolUtilizator === 'guest') {
             const container = document.getElementById('elev-rezolvare-container');
-            
-            if (!cod) {
-                showToast('⚠️ Te rugăm să introduci un cod de acces.');
-                return;
+            if (container && !document.getElementById('tab-elev-content').classList.contains('active')) {
+                // Doar dacă nu suntem deja pe tab-ul elev
             }
-            
-            const varianta = variantePublicate.find(v => v.codAcces === cod);
-            
-            if (!varianta) {
-                container.innerHTML = `
-                    <div class="empty-state" style="background:rgba(231,76,60,0.1); border-radius:8px; padding:2rem; border:2px solid var(--danger);">
-                        <i class="fas fa-times-circle" style="color:var(--danger); font-size:3rem;"></i>
-                        <p style="color:var(--danger); font-size:1.1rem;">Cod de acces incorect!</p>
-                        <p style="font-size:0.85rem;">Verifică codul primit de la profesor și încearcă din nou.</p>
-                    </div>
-                `;
-                document.getElementById('btn-trimite-elev').style.display = 'none';
-                return;
-            }
-            
-            variantaCurentaElev = varianta;
-            afiseazaVariantaElev(varianta);
-            document.getElementById('btn-trimite-elev').style.display = 'inline-flex';
-            showToast('✅ Varianta încărcată cu succes!');
         }
+    }
 
-        // ============================================================
-        // AFIȘEAZĂ VARIANTĂ PENTRU ELEV
-        // ============================================================
-        function afiseazaVariantaElev(varianta) {
-            const container = document.getElementById('elev-rezolvare-container');
-            
-            let html = `
-                <div style="background:var(--primary-light); padding:0.8rem 1.2rem; border-radius:12px; margin-bottom:1rem; border-left:4px solid var(--primary);">
-                    <strong><i class="fas fa-file-alt"></i> ${varianta.titlu}</strong>
-                    <span style="font-size:0.85rem; color:var(--text-secondary); margin-left:1rem;">📅 ${varianta.an}</span>
-                    ${varianta.publica ? '<span class="badge-status public" style="margin-left:0.5rem;">🌍 Publică</span>' : '<span class="badge-status private" style="margin-left:0.5rem;">🔒 Privată</span>'}
-                    <p style="font-size:0.85rem; color:var(--text-secondary); margin-top:0.2rem;">${varianta.desc || ''}</p>
-                </div>
-                <div style="background:var(--bg-input); padding:1rem; border-radius:12px; margin-bottom:1rem;">
-                    <h3 style="color:var(--primary);"><i class="fas fa-check-circle"></i> Subiectul I - Grilă</h3>
-            `;
-            
-            varianta.s1.forEach((q, idx) => {
-                html += `
-                    <div style="background:var(--bg-card); padding:0.8rem; border-radius:8px; margin-bottom:0.8rem; border:1px solid var(--border-color);">
-                        <div style="white-space:pre-wrap;"><strong>${idx+1}.</strong> ${q.text}</div>
-                        ${q.imageData ? `<div style="margin:0.5rem 0;"><img src="${q.imageData}" style="max-width:100%; max-height:200px; border-radius:8px; border:1px solid var(--border-color);" /></div>` : ''}
-                        ${q.hint ? `<p style="font-size:0.85rem; color:var(--text-secondary);"><i class="fas fa-lightbulb" style="color:var(--warning);"></i> ${q.hint}</p>` : ''}
-                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; margin-top:0.5rem;">
-                            ${q.optiuni.map((opt, oi) => `
-                                <label style="display:flex; align-items:center; gap:0.5rem; padding:0.3rem 0.6rem; background:var(--bg-input); border-radius:8px; cursor:pointer;">
-                                    <input type="radio" name="s1_elev_${idx}" value="${oi}" />
-                                    <span>${String.fromCharCode(65 + oi)}) ${opt}</span>
-                                </label>
-                            `).join('')}
-                        </div>
-                    </div>
-                `;
-            });
-            
-            html += `</div>`;
-            
-            html += `
-                <div style="background:var(--bg-input); padding:1rem; border-radius:12px; margin-bottom:1rem;">
-                    <h3 style="color:var(--warning);"><i class="fas fa-code"></i> Subiectul II - Pseudocod / Programare</h3>
-            `;
-            
-            varianta.s2.forEach((q, idx) => {
-                html += `
-                    <div style="background:var(--bg-card); padding:0.8rem; border-radius:8px; margin-bottom:0.8rem; border:1px solid var(--border-color);">
-                        <div style="white-space:pre-wrap;"><strong>${idx+1}.</strong> ${q.text}</div>
-                        ${q.imageData ? `<div style="margin:0.5rem 0;"><img src="${q.imageData}" style="max-width:100%; max-height:200px; border-radius:8px; border:1px solid var(--border-color);" /></div>` : ''}
-                        ${q.hint ? `<p style="font-size:0.85rem; color:var(--text-secondary);"><i class="fas fa-lightbulb" style="color:var(--warning);"></i> ${q.hint}</p>` : ''}
-                        <div class="form-group" style="margin-top:0.5rem;">
-                            <label><i class="fas fa-pen"></i> Răspunsul tău</label>
-                            <textarea class="form-control" id="s2_elev_${idx}" rows="4" placeholder="Scrie aici rezolvarea..."></textarea>
-                        </div>
-                    </div>
-                `;
-            });
-            
-            html += `</div>`;
-            
-            html += `
-                <div style="background:var(--bg-input); padding:1rem; border-radius:12px; margin-bottom:1rem;">
-                    <h3 style="color:var(--danger);"><i class="fas fa-laptop-code"></i> Subiectul III - Programare C++</h3>
-            `;
-            
-            varianta.s3.forEach((q, idx) => {
-                if (q.tip === 'subpuncte') {
-                    html += `
-                        <div style="background:var(--bg-card); padding:0.8rem; border-radius:8px; margin-bottom:0.8rem; border:1px solid var(--border-color);">
-                            <div style="white-space:pre-wrap;"><strong>${idx+1}.</strong> ${q.cerinta}</div>
-                            ${q.imageData ? `<div style="margin:0.5rem 0;"><img src="${q.imageData}" style="max-width:100%; max-height:200px; border-radius:8px; border:1px solid var(--border-color);" /></div>` : ''}
-                            ${q.hint ? `<p style="font-size:0.85rem; color:var(--text-secondary);"><i class="fas fa-lightbulb" style="color:var(--warning);"></i> ${q.hint}</p>` : ''}
-                            <div class="form-group" style="margin-top:0.5rem;">
-                                <label><i class="fas fa-rocket"></i> a. De ce este algoritmul eficient?</label>
-                                <textarea class="form-control" id="s3_a_elev_${idx}" rows="4" placeholder="Scrie aici explicația pentru punctul a..."></textarea>
-                            </div>
-                            <div class="form-group" style="margin-top:0.5rem;">
-                                <label><i class="fas fa-code"></i> b. Program C++</label>
-                                <textarea class="form-control" id="s3_b_elev_${idx}" rows="6" style="font-family:'JetBrains Mono',monospace;" placeholder="Scrie aici programul C++..."></textarea>
-                            </div>
-                        </div>
-                    `;
-                } else {
-                    html += `
-                        <div style="background:var(--bg-card); padding:0.8rem; border-radius:8px; margin-bottom:0.8rem; border:1px solid var(--border-color);">
-                            <div style="white-space:pre-wrap;"><strong>${idx+1}.</strong> ${q.cerinta}</div>
-                            ${q.imageData ? `<div style="margin:0.5rem 0;"><img src="${q.imageData}" style="max-width:100%; max-height:200px; border-radius:8px; border:1px solid var(--border-color);" /></div>` : ''}
-                            ${q.hint ? `<p style="font-size:0.85rem; color:var(--text-secondary);"><i class="fas fa-lightbulb" style="color:var(--warning);"></i> ${q.hint}</p>` : ''}
-                            ${q.algoritm ? `<p style="font-size:0.85rem; background:var(--primary-light); padding:0.3rem 0.8rem; border-radius:8px;"><i class="fas fa-rocket" style="color:var(--primary);"></i> ${q.algoritm}</p>` : ''}
-                            <div class="form-group" style="margin-top:0.5rem;">
-                                <label><i class="fas fa-code"></i> Scrie codul C++</label>
-                                <textarea class="form-control" id="s3_elev_${idx}" rows="6" style="font-family:'JetBrains Mono',monospace;" placeholder="Scrie aici codul..."></textarea>
-                            </div>
-                        </div>
-                    `;
-                }
-            });
-            
-            html += `</div>`;
-            
-            container.innerHTML = html;
-        }
-
-        // ============================================================
-        // ELEV - TRIMITE REZOLVARE
-        // ============================================================
-        function trimiteRezolvareElev() {
-            if (!variantaCurentaElev) {
-                showToast('⚠️ Încarcă mai întâi o variantă!');
-                return;
-            }
-            
-            const numeElev = prompt('Introdu numele tău:');
-            if (!numeElev) return;
-            
-            // Salvează numele în localStorage pentru a fi folosit la rezultate
-            localStorage.setItem('numeElevCurent', numeElev);
-            
-            const s1Raspunsuri = variantaCurentaElev.s1.map((q, idx) => {
-                const selected = document.querySelector(`input[name="s1_elev_${idx}"]:checked`);
-                return selected ? parseInt(selected.value) : -1;
-            });
-            
-            const s2Raspunsuri = variantaCurentaElev.s2.map((q, idx) => {
-                const text = document.getElementById(`s2_elev_${idx}`)?.value || '';
-                return text;
-            });
-            
-            const s3Raspunsuri = variantaCurentaElev.s3.map((q, idx) => {
-                if (q.tip === 'subpuncte') {
-                    const a = document.getElementById(`s3_a_elev_${idx}`)?.value || '';
-                    const b = document.getElementById(`s3_b_elev_${idx}`)?.value || '';
-                    return `a) ${a}\n\nb) ${b}`;
-                }
-                const text = document.getElementById(`s3_elev_${idx}`)?.value || '';
-                return text;
-            });
-            
-            const rezultat = {
-                id: Date.now(),
-                variantaId: variantaCurentaElev.id,
-                numeElev,
-                data: new Date().toISOString(),
-                s1: s1Raspunsuri,
-                s2: s2Raspunsuri,
-                s3: s3Raspunsuri,
-                status: 'pending',
-                nota: null,
-                feedback: { s1: [], s2: [], s3: [] }
-            };
-            
-            if (!rezultateElevi[variantaCurentaElev.id]) {
-                rezultateElevi[variantaCurentaElev.id] = [];
-            }
-            rezultateElevi[variantaCurentaElev.id].push(rezultat);
-            localStorage.setItem('rezultateElevi', JSON.stringify(rezultateElevi));
-            
-            showToast('✅ Rezolvarea a fost trimisă cu succes!');
-            document.getElementById('btn-trimite-elev').style.display = 'none';
-            document.getElementById('elev-rezolvare-container').innerHTML = `
-                <div class="empty-state" style="background:var(--success); color:white; border-radius:12px; padding:2rem;">
-                    <i class="fas fa-check-circle" style="font-size:3rem;"></i>
-                    <p style="font-size:1.2rem;">Rezolvarea ta a fost trimisă!</p>
-                    <p>Așteaptă feedback-ul profesorului.</p>
-                </div>
-            `;
-        }
-
-        // ============================================================
-        // PUBLICĂ VARIANTA
-        // ============================================================
-        function publicaVarianta() {
-            const titlu = document.getElementById('varianta-titlu').value || 'Varianta nouă';
-            const an = document.getElementById('varianta-an').value || '2025';
-            const desc = document.getElementById('varianta-desc').value || '';
-            const publica = document.getElementById('varianta-publica').checked;
-            
-            // Colectăm S1
-            const s1Items = document.querySelectorAll('#s1-container .exercitiu-item');
-            const s1 = [];
-            s1Items.forEach((item, idx) => {
-                const text = item.querySelector('textarea')?.value || '';
-                const optiuni = item.querySelectorAll('.optiune-item input[type="text"]');
-                const opts = Array.from(optiuni).map(inp => inp.value || '');
-                const corect = item.querySelector('select')?.value || '0';
-                const hint = item.querySelectorAll('.form-group')[4]?.querySelector('input')?.value || '';
-                const preview = item.querySelector('.preview img');
-                const imageData = preview ? preview.src : null;
-                s1.push({ 
-                    id: idx+1, 
-                    text, 
-                    optiuni: opts, 
-                    corect: parseInt(corect), 
-                    hint,
-                    imageData: imageData
-                });
-            });
-            
-            // Colectăm S2
-            const s2Items = document.querySelectorAll('#s2-container .exercitiu-item');
-            const s2 = [];
-            s2Items.forEach((item, idx) => {
-                const text = item.querySelectorAll('textarea')[0]?.value || '';
-                const barem = item.querySelectorAll('textarea')[1]?.value || '';
-                const tipSelect = item.querySelector('select');
-                const tip = tipSelect ? tipSelect.value : 'pseudocod';
-                const hint = item.querySelector('.form-group input')?.value || '';
-                const preview = item.querySelector('.preview img');
-                const imageData = preview ? preview.src : null;
-                s2.push({ 
-                    id: idx+1, 
-                    text, 
-                    barem, 
-                    tip, 
-                    hint,
-                    imageData: imageData
-                });
-            });
-            
-            // Colectăm S3
-            const s3Items = document.querySelectorAll('#s3-container .exercitiu-item');
-            const s3 = [];
-            s3Items.forEach((item, idx) => {
-                const isSubpuncte = item.dataset.tip === 'subpuncte';
-                const hint = item.querySelector('.form-group input')?.value || '';
-                const punctaj = item.querySelector('input[type="number"]')?.value || '15';
-                const preview = item.querySelector('.preview img');
-                const imageData = preview ? preview.src : null;
-                if (isSubpuncte) {
-                    const cerinta = item.querySelectorAll('textarea')[0]?.value || '';
-                    const punctA = item.querySelectorAll('textarea')[1]?.value || '';
-                    const punctB = item.querySelectorAll('textarea')[2]?.value || '';
-                    s3.push({
-                        id: idx+1,
-                        tip: 'subpuncte',
-                        cerinta,
-                        hint,
-                        punctA,
-                        punctB,
-                        punctaj: parseInt(punctaj),
-                        imageData: imageData
-                    });
-                } else {
-                    const cerinta = item.querySelectorAll('textarea')[0]?.value || '';
-                    const solutie = item.querySelectorAll('textarea')[1]?.value || '';
-                    s3.push({ 
-                        id: idx+1, 
-                        tip: 'normal',
-                        cerinta, 
-                        hint, 
-                        solutie, 
-                        punctaj: parseInt(punctaj),
-                        imageData: imageData
-                    });
-                }
-            });
-            
-            const codAcces = Math.random().toString(36).substring(2, 8).toUpperCase();
-            const variantaId = Date.now();
-            
-            const varianta = {
-                id: variantaId,
-                titlu,
-                an,
-                desc,
-                s1,
-                s2,
-                s3,
-                codAcces: codAcces,
-                publica: publica,
-                dataCreare: new Date().toISOString(),
-                publicata: true
-            };
-            
-            variantePublicate.push(varianta);
-            localStorage.setItem('varianteBac', JSON.stringify(variantePublicate));
-            
-            const mesaj = publica ? 
-                '🌍 Varianta publică a fost creată! Toți elevii o pot vedea.' : 
-                '🔒 Varianta privată a fost creată! Codul este afișat mai jos.';
-            showLinkGenerat(codAcces, varianta.titlu, publica);
-            
-            incarcaVarianteSelectRezultate();
-            incarcaVarianteLista();
-            incarcaVariantePublice();
-            
-            // Resetăm container-ele
-            document.querySelectorAll('#s1-container .exercitiu-item').forEach(el => el.remove());
-            document.querySelectorAll('#s2-container .exercitiu-item').forEach(el => el.remove());
-            document.querySelectorAll('#s3-container .exercitiu-item').forEach(el => el.remove());
-            
-            // Adăugăm exerciții implicite
+    // ============================================================
+    // DOCUMENT READY
+    // ============================================================
+    document.addEventListener('DOMContentLoaded', async () => {
+        const saved = localStorage.getItem('theme') || 'light';
+        document.documentElement.setAttribute('data-theme', saved);
+        document.getElementById('theme-icon').className = saved === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+        document.getElementById('theme-text').textContent = saved === 'dark' ? 'Light' : 'Dark';
+        
+        console.log('🚀 Inițializare Creator Variante...');
+        
+        // Verifică autentificarea
+        await verificaAutentificare();
+        await verificaRol();
+        
+        // Inițializează exercițiile doar pentru profesor
+        if (rolUtilizator === 'teacher') {
             for (let i = 0; i < 5; i++) adaugaExercitiuS1();
             for (let i = 0; i < 3; i++) adaugaExercitiuS2();
             for (let i = 0; i < 3; i++) adaugaExercitiuS3();
-            
-            showToast(mesaj);
+            incarcaVarianteSelectRezultate();
+            incarcaVarianteLista();
         }
+        
+        incarcaVariantePublice();
+        incarcaRezultateElev();
+        
+        updateToggleStatus();
+        
+        // Ascultă schimbările din localStorage (alte tab-uri)
+        window.addEventListener('storage', (e) => {
+            if (e.key && ['accessToken', 'rolUtilizator', 'numeUtilizator'].includes(e.key)) {
+                console.log('🔄 S-a schimbat starea de autentificare, reîncărcare...');
+                verificaAutentificare();
+                verificaRol();
+            }
+            if (e.key && ['varianteBac', 'rezultateElevi'].includes(e.key)) {
+                variantePublicate = JSON.parse(localStorage.getItem('varianteBac')) || [];
+                rezultateElevi = JSON.parse(localStorage.getItem('rezultateElevi')) || {};
+                if (document.getElementById('tab-elev-content').classList.contains('active')) {
+                    incarcaVariantePublice();
+                }
+                if (document.getElementById('tab-rezultate-content').classList.contains('active')) {
+                    incarcaVarianteSelectRezultate();
+                }
+                if (document.getElementById('tab-rezultate-elev-content').classList.contains('active')) {
+                    incarcaRezultateElev();
+                }
+            }
+        });
+    });
 
-        // ============================================================
-        // AFIȘEAZĂ COD GENERAT
-        // ============================================================
-        function showLinkGenerat(cod, titlu, publica) {
-            const container = document.getElementById('link-generat-container');
-            container.innerHTML = `
-                <div style="flex:1; min-width:200px;">
-                    <strong style="color:var(--primary); font-size:1rem;">
-                        ${publica ? '🌍 Varianta publică' : '🔒 Varianta privată'}
-                    </strong>
-                    ${!publica ? `
-                        <div style="font-size:2rem; font-weight:700; font-family:monospace; letter-spacing:4px; color:var(--primary); padding:0.5rem 0;">
-                            ${cod}
-                        </div>
-                        <div style="font-size:0.85rem; color:var(--text-secondary);">
-                            <strong>📋 Test:</strong> ${titlu}
-                            <br>
-                            <span style="font-size:0.8rem;">Elevii trebuie să introducă acest cod în tab-ul "Elev - Rezolvă".</span>
-                        </div>
-                    ` : `
-                        <div style="font-size:1.1rem; color:var(--success); padding:0.5rem 0;">
-                            ✅ Varianta este vizibilă pentru toți elevii
-                        </div>
-                        <div style="font-size:0.85rem; color:var(--text-secondary);">
-                            <strong>📋 Test:</strong> ${titlu}
-                            <br>
-                            <span style="font-size:0.8rem;">Elevii pot găsi această variantă în lista de variante publice.</span>
-                        </div>
-                    `}
+    // ============================================================
+    // FUNCȚII EXERCIȚII - SUBIECTUL I (rămân la fel)
+    // ============================================================
+    function adaugaExercitiuS1() {
+        const container = document.getElementById('s1-container');
+        const idx = container.children.length + 1;
+        const counter = idCounterS1++;
+        const div = document.createElement('div');
+        div.className = 'exercitiu-item';
+        div.id = 's1-' + counter;
+        div.innerHTML = `
+            <div class="exercitiu-header">
+                <span class="nr">#${idx}</span>
+                <button class="btn btn-danger btn-sm" onclick="stergeExercitiu('s1-${counter}')">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-question-circle"></i> Enunț</label>
+                <textarea class="form-control" placeholder="Scrie întrebarea aici...">Care dintre următoarele afirmații este corectă?</textarea>
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-image"></i> Imagine (opțional)</label>
+                <div class="image-upload-container">
+                    <div class="preview" id="preview-s1-${counter}"></div>
+                    <div class="file-input-wrapper">
+                        <label class="file-label" for="image-s1-${counter}">
+                            <i class="fas fa-upload"></i> Încarcă imagine
+                        </label>
+                        <input type="file" id="image-s1-${counter}" accept="image/*" />
+                        <span class="remove-image" id="remove-s1-${counter}">✕ Elimină</span>
+                    </div>
                 </div>
-                <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-                    ${!publica ? `
-                        <button class="btn btn-primary btn-sm" onclick="copiereCod('${cod}')">
-                            <i class="fas fa-copy"></i> Copiază cod
-                        </button>
-                    ` : ''}
-                    <button class="btn btn-outline btn-sm" onclick="document.getElementById('link-generat-container').style.display='none'">
-                        <i class="fas fa-times"></i> Închide
-                    </button>
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-list-ul"></i> Opțiuni</label>
+                <div class="optiuni-grid">
+                    <div class="optiune-item"><span>A)</span> <input type="text" placeholder="Opțiunea A" value="Opțiunea A" /></div>
+                    <div class="optiune-item"><span>B)</span> <input type="text" placeholder="Opțiunea B" value="Opțiunea B" /></div>
+                    <div class="optiune-item"><span>C)</span> <input type="text" placeholder="Opțiunea C" value="Opțiunea C" /></div>
+                    <div class="optiune-item"><span>D)</span> <input type="text" placeholder="Opțiunea D" value="Opțiunea D" /></div>
+                </div>
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-check-circle" style="color:var(--success);"></i> Răspuns corect</label>
+                <select class="form-control" style="width:150px;">
+                    <option value="0">A</option>
+                    <option value="1">B</option>
+                    <option value="2">C</option>
+                    <option value="3">D</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-lightbulb" style="color:var(--warning);"></i> Hint (opțional)</label>
+                <input class="form-control" placeholder="Hint pentru elev..." value="Gândește-te la definiția conceptului." />
+            </div>
+        `;
+        container.appendChild(div);
+        setupImageUpload(`image-s1-${counter}`, `preview-s1-${counter}`, `remove-s1-${counter}`);
+    }
+
+    // ============================================================
+    // FUNCȚII EXERCIȚII - SUBIECTUL II (rămân la fel)
+    // ============================================================
+    function adaugaExercitiuS2() {
+        const container = document.getElementById('s2-container');
+        const idx = container.children.length + 1;
+        const counter = idCounterS2++;
+        const div = document.createElement('div');
+        div.className = 'exercitiu-item';
+        div.id = 's2-' + counter;
+        const isFirst = (idx === 1);
+        div.innerHTML = `
+            <div class="exercitiu-header">
+                <span class="nr">#${idx}</span>
+                <button class="btn btn-danger btn-sm" onclick="stergeExercitiu('s2-${counter}')">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-question-circle"></i> Enunț</label>
+                <textarea class="form-control" placeholder="Scrie enunțul problemei...">${isFirst ? 
+                    'Algoritmul alăturat este reprezentat în pseudocod.\nS-a notat cu a%b restul împărțirii numărului natural a la numărul natural nenul b și cu [c] partea întreagă a numărului real c.\n\na. Scrieți valorile afișate dacă se citește numărul 240107.\nb. Scrieți cel mai mic și cel mai mare număr din intervalul [10^5, 10^6), cu cifre distincte...\nc. Scrieți programul C/C++ corespunzător algoritmului dat.\nd. Scrieți în pseudocod un algoritm echivalent cu cel dat...' : 
+                    'Scrieți enunțul pentru această problemă...'}</textarea>
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-image"></i> Imagine (opțional)</label>
+                <div class="image-upload-container">
+                    <div class="preview" id="preview-s2-${counter}"></div>
+                    <div class="file-input-wrapper">
+                        <label class="file-label" for="image-s2-${counter}">
+                            <i class="fas fa-upload"></i> Încarcă imagine
+                        </label>
+                        <input type="file" id="image-s2-${counter}" accept="image/*" />
+                        <span class="remove-image" id="remove-s2-${counter}">✕ Elimină</span>
+                    </div>
+                </div>
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-check-circle" style="color:var(--success);"></i> Barem (rezolvarea corectă)</label>
+                <textarea class="form-control" placeholder="Scrie rezolvarea corectă...">${isFirst ? 
+                    'a) 0 0 0 1 1\nb) Cel mai mic: 102345, Cel mai mare: 987654\nc) Vezi programul C/C++ mai jos...\nd) Algoritmul echivalent cu test final...' : 
+                    'Rezolvarea corectă aici...'}</textarea>
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-tag"></i> Tip</label>
+                <select class="form-control" ${isFirst ? 'disabled' : ''}>
+                    <option value="pseudocod" ${isFirst ? 'selected' : ''}>Pseudocod</option>
+                    <option value="cod" ${!isFirst ? 'selected' : ''}>Cod C/C++</option>
+                    <option value="siruri">Șiruri de caractere</option>
+                </select>
+                ${isFirst ? '<small style="color:var(--text-secondary); font-size:0.75rem; display:block; margin-top:0.2rem;">🔒 Primul exercițiu este de tip Pseudocod (conform modelului Bac)</small>' : ''}
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-lightbulb" style="color:var(--warning);"></i> Hint (opțional)</label>
+                <input class="form-control" placeholder="Hint pentru elev..." value="${isFirst ? 'Urmărește execuția algoritmului pas cu pas.' : 'Gândește-te la structura algoritmului.'}" />
+            </div>
+        `;
+        container.appendChild(div);
+        setupImageUpload(`image-s2-${counter}`, `preview-s2-${counter}`, `remove-s2-${counter}`);
+    }
+
+    // ============================================================
+    // FUNCȚII EXERCIȚII - SUBIECTUL III (rămân la fel)
+    // ============================================================
+    function adaugaExercitiuS3() {
+        const container = document.getElementById('s3-container');
+        const idx = container.children.length + 1;
+        const counter = idCounterS3++;
+        const isThird = idx === 3;
+        const div = document.createElement('div');
+        div.className = 'exercitiu-item';
+        div.id = 's3-' + counter;
+        div.dataset.tip = isThird ? 'subpuncte' : 'normal';
+        div.innerHTML = `
+            <div class="exercitiu-header">
+                <span class="nr">#${idx}</span>
+                <button class="btn btn-danger btn-sm" onclick="stergeExercitiu('s3-${counter}')">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-question-circle"></i> ${isThird ? 'Cerința exercițiului 3' : 'Cerința problemei'}</label>
+                <textarea class="form-control" placeholder="Scrie cerința problemei...">${isThird ? 'Scrieți un program C/C++ care rezolvă problema și răspundeți la punctul a și punctul b.' : 'Scrieți un program C/C++ care citește un număr n și afișează toți divizorii săi.'}</textarea>
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-image"></i> Imagine (opțional)</label>
+                <div class="image-upload-container">
+                    <div class="preview" id="preview-s3-${counter}"></div>
+                    <div class="file-input-wrapper">
+                        <label class="file-label" for="image-s3-${counter}">
+                            <i class="fas fa-upload"></i> Încarcă imagine
+                        </label>
+                        <input type="file" id="image-s3-${counter}" accept="image/*" />
+                        <span class="remove-image" id="remove-s3-${counter}">✕ Elimină</span>
+                    </div>
+                </div>
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-lightbulb" style="color:var(--warning);"></i> Hint</label>
+                <input class="form-control" placeholder="Hint pentru elev..." value="${isThird ? 'Analizează cerința și completează mai întâi punctul a, apoi programul C++ pentru punctul b.' : 'Parcurge numerele de la 1 la n/2.'}" />
+            </div>
+            ${isThird ? `
+            <div class="form-group">
+                <label><i class="fas fa-rocket" style="color:var(--primary);"></i> Punctul a. De ce este algoritmul eficient?</label>
+                <textarea class="form-control" placeholder="Scrie explicația pentru punctul a...">Algoritmul este eficient deoarece...</textarea>
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-check-circle" style="color:var(--success);"></i> Punctul b. Program C++</label>
+                <textarea class="form-control" style="font-family:'JetBrains Mono',monospace;" placeholder="Scrie soluția completă...">#include &lt;iostream&gt;
+using namespace std;
+
+int main() {
+    int n;
+    cin >> n;
+    for(int i=1; i<=n/2; i++) {
+        if(n % i == 0) cout << i << " ";
+    }
+    cout << n;
+    return 0;
+}</textarea>
+            </div>
+            ` : `
+            <div class="form-group">
+                <label><i class="fas fa-check-circle" style="color:var(--success);"></i> Soluția (cod C++)</label>
+                <textarea class="form-control" style="font-family:'JetBrains Mono',monospace;" placeholder="Scrie soluția completă...">#include &lt;iostream&gt;
+using namespace std;
+
+int main() {
+    int n;
+    cin >> n;
+    for(int i=1; i<=n/2; i++) {
+        if(n % i == 0) cout << i << " ";
+    }
+    cout << n;
+    return 0;
+}</textarea>
+            </div>
+            `}
+            <div class="form-group">
+                <label><i class="fas fa-info-circle"></i> Punctaj</label>
+                <input class="form-control" type="number" value="${isThird ? '20' : '15'}" style="width:100px;" />
+            </div>
+        `;
+        container.appendChild(div);
+        setupImageUpload(`image-s3-${counter}`, `preview-s3-${counter}`, `remove-s3-${counter}`);
+    }
+
+    // ============================================================
+    // STERGE EXERCIȚIU
+    // ============================================================
+    function stergeExercitiu(id) {
+        const el = document.getElementById(id);
+        if (el && confirm('Sigur dorești să ștergi acest exercițiu?')) {
+            el.remove();
+            const container = el.parentElement;
+            const items = container.querySelectorAll('.exercitiu-item');
+            items.forEach((item, idx) => {
+                const nr = item.querySelector('.nr');
+                if (nr) nr.textContent = '#' + (idx + 1);
+            });
+        }
+    }
+
+    // ============================================================
+    // SETUP IMAGE UPLOAD
+    // ============================================================
+    function setupImageUpload(inputId, previewId, removeId) {
+        const input = document.getElementById(inputId);
+        const preview = document.getElementById(previewId);
+        const removeBtn = document.getElementById(removeId);
+        
+        if (!input) return;
+        
+        input.addEventListener('change', function(e) {
+            const file = this.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    preview.innerHTML = `<img src="${event.target.result}" alt="Imagine exercițiu">`;
+                    preview.style.display = 'block';
+                    if (removeBtn) removeBtn.style.display = 'inline';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+        
+        if (removeBtn) {
+            removeBtn.addEventListener('click', function() {
+                input.value = '';
+                preview.innerHTML = '';
+                preview.style.display = 'none';
+                this.style.display = 'none';
+            });
+        }
+    }
+
+    // ============================================================
+    // TAB-URI
+    // ============================================================
+    function switchTab(tab) {
+        // Verifică dacă tab-ul este accesibil în funcție de rol
+        const tabBtn = document.getElementById('tab-' + tab);
+        if (!tabBtn || tabBtn.classList.contains('hidden-tab')) {
+            showToast('⚠️ Această secțiune nu este disponibilă pentru rolul tău.', 'warning');
+            return;
+        }
+        
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        if (tabBtn) tabBtn.classList.add('active');
+        
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        const content = document.getElementById('tab-' + tab + '-content');
+        if (content) content.classList.add('active');
+        
+        if (tab === 'rezultate') incarcaVarianteSelectRezultate();
+        if (tab === 'variante') incarcaVarianteLista();
+        if (tab === 'elev') incarcaVariantePublice();
+        if (tab === 'rezultate-elev') incarcaRezultateElev();
+    }
+
+    // ============================================================
+    // UPDATE TOGGLE STATUS
+    // ============================================================
+    function updateToggleStatus() {
+        const checkbox = document.getElementById('varianta-publica');
+        const statusLabel = document.getElementById('toggle-status-label');
+        const vizibilitateText = document.getElementById('vizibilitate-text');
+        
+        if (!checkbox) return;
+        
+        if (checkbox.checked) {
+            statusLabel.textContent = '🌍 Publică';
+            statusLabel.className = 'toggle-status public';
+            vizibilitateText.textContent = '✅ Varianta va fi vizibilă pentru toți elevii fără cod de acces.';
+            vizibilitateText.style.color = 'var(--success)';
+        } else {
+            statusLabel.textContent = '🔒 Privată';
+            statusLabel.className = 'toggle-status private';
+            vizibilitateText.textContent = '🔒 Varianta va fi privată. Elevii vor avea nevoie de un cod de acces.';
+            vizibilitateText.style.color = 'var(--warning)';
+        }
+    }
+
+    function setPublic(val) {
+        document.getElementById('varianta-publica').checked = val;
+        updateToggleStatus();
+    }
+
+    // ============================================================
+    // ÎNCARCĂ VARIANTE PUBLICE
+    // ============================================================
+    function incarcaVariantePublice() {
+        const select = document.getElementById('varianta-select-publica');
+        if (!select) return;
+        
+        select.innerHTML = '<option value="">-- Selectează o variantă publică --</option>';
+        
+        const variantePublice = variantePublicate.filter(v => v.publica === true);
+        variantePublice.forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = v.id;
+            opt.textContent = `${v.titlu} (${v.an}) - ${v.s1.length + v.s2.length + v.s3.length} exerciții`;
+            select.appendChild(opt);
+        });
+    }
+
+    // ============================================================
+    // ELEV - ÎNCARCĂ VARIANTĂ PUBLICĂ
+    // ============================================================
+    function incarcaVariantaPublica() {
+        const select = document.getElementById('varianta-select-publica');
+        const id = parseInt(select.value);
+        
+        if (!id) {
+            document.getElementById('elev-rezolvare-container').innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-file-alt"></i>
+                    <p>Selectează o variantă publică pentru a începe rezolvarea.</p>
                 </div>
             `;
-            container.style.display = 'flex';
-            container.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            document.getElementById('btn-trimite-elev').style.display = 'none';
+            return;
         }
+        
+        const varianta = variantePublicate.find(v => v.id === id);
+        if (!varianta) return;
+        
+        if (!varianta.publica) {
+            showToast('⚠️ Această variantă este privată. Introdu codul de acces.', 'warning');
+            return;
+        }
+        
+        variantaCurentaElev = varianta;
+        afiseazaVariantaElev(varianta);
+        document.getElementById('btn-trimite-elev').style.display = 'inline-flex';
+        showToast('✅ Varianta publică încărcată cu succes!');
+    }
 
-        // ============================================================
-        // COPIAZĂ COD
-        // ============================================================
-        function copiereCod(cod) {
-            navigator.clipboard.writeText(cod)
-                .then(() => showToast('✅ Cod copiat în clipboard!'))
-                .catch(() => {
-                    const input = document.createElement('input');
-                    input.value = cod;
-                    document.body.appendChild(input);
-                    input.select();
-                    document.execCommand('copy');
-                    document.body.removeChild(input);
-                    showToast('✅ Cod copiat în clipboard!');
+    // ============================================================
+    // ELEV - ÎNCARCĂ VARIANTĂ DUPĂ COD
+    // ============================================================
+    function incarcaVariantaDupaCod() {
+        const cod = document.getElementById('cod-acces-elev').value.trim().toUpperCase();
+        const container = document.getElementById('elev-rezolvare-container');
+        
+        if (!cod) {
+            showToast('⚠️ Te rugăm să introduci un cod de acces.', 'warning');
+            return;
+        }
+        
+        const varianta = variantePublicate.find(v => v.codAcces === cod);
+        
+        if (!varianta) {
+            container.innerHTML = `
+                <div class="empty-state" style="background:rgba(231,76,60,0.1); border-radius:8px; padding:2rem; border:2px solid var(--danger);">
+                    <i class="fas fa-times-circle" style="color:var(--danger); font-size:3rem;"></i>
+                    <p style="color:var(--danger); font-size:1.1rem;">Cod de acces incorect!</p>
+                    <p style="font-size:0.85rem;">Verifică codul primit de la profesor și încearcă din nou.</p>
+                </div>
+            `;
+            document.getElementById('btn-trimite-elev').style.display = 'none';
+            return;
+        }
+        
+        variantaCurentaElev = varianta;
+        afiseazaVariantaElev(varianta);
+        document.getElementById('btn-trimite-elev').style.display = 'inline-flex';
+        showToast('✅ Varianta încărcată cu succes!');
+    }
+
+    // ============================================================
+    // AFIȘEAZĂ VARIANTĂ PENTRU ELEV
+    // ============================================================
+    function afiseazaVariantaElev(varianta) {
+        const container = document.getElementById('elev-rezolvare-container');
+        
+        let html = `
+            <div style="background:var(--primary-light); padding:0.8rem 1.2rem; border-radius:12px; margin-bottom:1rem; border-left:4px solid var(--primary);">
+                <strong><i class="fas fa-file-alt"></i> ${varianta.titlu}</strong>
+                <span style="font-size:0.85rem; color:var(--text-secondary); margin-left:1rem;">📅 ${varianta.an}</span>
+                ${varianta.publica ? '<span class="badge-status public" style="margin-left:0.5rem;">🌍 Publică</span>' : '<span class="badge-status private" style="margin-left:0.5rem;">🔒 Privată</span>'}
+                <p style="font-size:0.85rem; color:var(--text-secondary); margin-top:0.2rem;">${varianta.desc || ''}</p>
+            </div>
+            <div style="background:var(--bg-input); padding:1rem; border-radius:12px; margin-bottom:1rem;">
+                <h3 style="color:var(--primary);"><i class="fas fa-check-circle"></i> Subiectul I - Grilă</h3>
+        `;
+        
+        varianta.s1.forEach((q, idx) => {
+            html += `
+                <div style="background:var(--bg-card); padding:0.8rem; border-radius:8px; margin-bottom:0.8rem; border:1px solid var(--border-color);">
+                    <div style="white-space:pre-wrap;"><strong>${idx+1}.</strong> ${q.text}</div>
+                    ${q.imageData ? `<div style="margin:0.5rem 0;"><img src="${q.imageData}" style="max-width:100%; max-height:200px; border-radius:8px; border:1px solid var(--border-color);" /></div>` : ''}
+                    ${q.hint ? `<p style="font-size:0.85rem; color:var(--text-secondary);"><i class="fas fa-lightbulb" style="color:var(--warning);"></i> ${q.hint}</p>` : ''}
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; margin-top:0.5rem;">
+                        ${q.optiuni.map((opt, oi) => `
+                            <label style="display:flex; align-items:center; gap:0.5rem; padding:0.3rem 0.6rem; background:var(--bg-input); border-radius:8px; cursor:pointer;">
+                                <input type="radio" name="s1_elev_${idx}" value="${oi}" />
+                                <span>${String.fromCharCode(65 + oi)}) ${opt}</span>
+                            </label>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        });
+        
+        html += `</div>`;
+        
+        html += `
+            <div style="background:var(--bg-input); padding:1rem; border-radius:12px; margin-bottom:1rem;">
+                <h3 style="color:var(--warning);"><i class="fas fa-code"></i> Subiectul II - Pseudocod / Programare</h3>
+        `;
+        
+        varianta.s2.forEach((q, idx) => {
+            html += `
+                <div style="background:var(--bg-card); padding:0.8rem; border-radius:8px; margin-bottom:0.8rem; border:1px solid var(--border-color);">
+                    <div style="white-space:pre-wrap;"><strong>${idx+1}.</strong> ${q.text}</div>
+                    ${q.imageData ? `<div style="margin:0.5rem 0;"><img src="${q.imageData}" style="max-width:100%; max-height:200px; border-radius:8px; border:1px solid var(--border-color);" /></div>` : ''}
+                    ${q.hint ? `<p style="font-size:0.85rem; color:var(--text-secondary);"><i class="fas fa-lightbulb" style="color:var(--warning);"></i> ${q.hint}</p>` : ''}
+                    <div class="form-group" style="margin-top:0.5rem;">
+                        <label><i class="fas fa-pen"></i> Răspunsul tău</label>
+                        <textarea class="form-control" id="s2_elev_${idx}" rows="4" placeholder="Scrie aici rezolvarea..."></textarea>
+                    </div>
+                </div>
+            `;
+        });
+        
+        html += `</div>`;
+        
+        html += `
+            <div style="background:var(--bg-input); padding:1rem; border-radius:12px; margin-bottom:1rem;">
+                <h3 style="color:var(--danger);"><i class="fas fa-laptop-code"></i> Subiectul III - Programare C++</h3>
+        `;
+        
+        varianta.s3.forEach((q, idx) => {
+            if (q.tip === 'subpuncte') {
+                html += `
+                    <div style="background:var(--bg-card); padding:0.8rem; border-radius:8px; margin-bottom:0.8rem; border:1px solid var(--border-color);">
+                        <div style="white-space:pre-wrap;"><strong>${idx+1}.</strong> ${q.cerinta}</div>
+                        ${q.imageData ? `<div style="margin:0.5rem 0;"><img src="${q.imageData}" style="max-width:100%; max-height:200px; border-radius:8px; border:1px solid var(--border-color);" /></div>` : ''}
+                        ${q.hint ? `<p style="font-size:0.85rem; color:var(--text-secondary);"><i class="fas fa-lightbulb" style="color:var(--warning);"></i> ${q.hint}</p>` : ''}
+                        <div class="form-group" style="margin-top:0.5rem;">
+                            <label><i class="fas fa-rocket"></i> a. De ce este algoritmul eficient?</label>
+                            <textarea class="form-control" id="s3_a_elev_${idx}" rows="4" placeholder="Scrie aici explicația pentru punctul a..."></textarea>
+                        </div>
+                        <div class="form-group" style="margin-top:0.5rem;">
+                            <label><i class="fas fa-code"></i> b. Program C++</label>
+                            <textarea class="form-control" id="s3_b_elev_${idx}" rows="6" style="font-family:'JetBrains Mono',monospace;" placeholder="Scrie aici programul C++..."></textarea>
+                        </div>
+                    </div>
+                `;
+            } else {
+                html += `
+                    <div style="background:var(--bg-card); padding:0.8rem; border-radius:8px; margin-bottom:0.8rem; border:1px solid var(--border-color);">
+                        <div style="white-space:pre-wrap;"><strong>${idx+1}.</strong> ${q.cerinta}</div>
+                        ${q.imageData ? `<div style="margin:0.5rem 0;"><img src="${q.imageData}" style="max-width:100%; max-height:200px; border-radius:8px; border:1px solid var(--border-color);" /></div>` : ''}
+                        ${q.hint ? `<p style="font-size:0.85rem; color:var(--text-secondary);"><i class="fas fa-lightbulb" style="color:var(--warning);"></i> ${q.hint}</p>` : ''}
+                        <div class="form-group" style="margin-top:0.5rem;">
+                            <label><i class="fas fa-code"></i> Scrie codul C++</label>
+                            <textarea class="form-control" id="s3_elev_${idx}" rows="6" style="font-family:'JetBrains Mono',monospace;" placeholder="Scrie aici codul..."></textarea>
+                        </div>
+                    </div>
+                `;
+            }
+        });
+        
+        html += `</div>`;
+        
+        container.innerHTML = html;
+    }
+
+    // ============================================================
+    // ELEV - TRIMITE REZOLVARE
+    // ============================================================
+    function trimiteRezolvareElev() {
+        if (!variantaCurentaElev) {
+            showToast('⚠️ Încarcă mai întâi o variantă!', 'warning');
+            return;
+        }
+        
+        const numeElev = prompt('Introdu numele tău:');
+        if (!numeElev) return;
+        
+        localStorage.setItem('numeElevCurent', numeElev);
+        
+        const s1Raspunsuri = variantaCurentaElev.s1.map((q, idx) => {
+            const selected = document.querySelector(`input[name="s1_elev_${idx}"]:checked`);
+            return selected ? parseInt(selected.value) : -1;
+        });
+        
+        const s2Raspunsuri = variantaCurentaElev.s2.map((q, idx) => {
+            const text = document.getElementById(`s2_elev_${idx}`)?.value || '';
+            return text;
+        });
+        
+        const s3Raspunsuri = variantaCurentaElev.s3.map((q, idx) => {
+            if (q.tip === 'subpuncte') {
+                const a = document.getElementById(`s3_a_elev_${idx}`)?.value || '';
+                const b = document.getElementById(`s3_b_elev_${idx}`)?.value || '';
+                return `a) ${a}\n\nb) ${b}`;
+            }
+            const text = document.getElementById(`s3_elev_${idx}`)?.value || '';
+            return text;
+        });
+        
+        const rezultat = {
+            id: Date.now(),
+            variantaId: variantaCurentaElev.id,
+            numeElev,
+            data: new Date().toISOString(),
+            s1: s1Raspunsuri,
+            s2: s2Raspunsuri,
+            s3: s3Raspunsuri,
+            status: 'pending',
+            nota: null,
+            feedback: { s1: [], s2: [], s3: [] }
+        };
+        
+        if (!rezultateElevi[variantaCurentaElev.id]) {
+            rezultateElevi[variantaCurentaElev.id] = [];
+        }
+        rezultateElevi[variantaCurentaElev.id].push(rezultat);
+        localStorage.setItem('rezultateElevi', JSON.stringify(rezultateElevi));
+        
+        showToast('✅ Rezolvarea a fost trimisă cu succes!');
+        document.getElementById('btn-trimite-elev').style.display = 'none';
+        document.getElementById('elev-rezolvare-container').innerHTML = `
+            <div class="empty-state" style="background:var(--success); color:white; border-radius:12px; padding:2rem;">
+                <i class="fas fa-check-circle" style="font-size:3rem;"></i>
+                <p style="font-size:1.2rem;">Rezolvarea ta a fost trimisă!</p>
+                <p>Așteaptă feedback-ul profesorului.</p>
+            </div>
+        `;
+    }
+
+    // ============================================================
+    // PUBLICĂ VARIANTA
+    // ============================================================
+    function publicaVarianta() {
+        // Verifică dacă utilizatorul este profesor
+        if (rolUtilizator !== 'teacher') {
+            showToast('⚠️ Doar profesorii pot publica variante!', 'error');
+            return;
+        }
+        
+        const titlu = document.getElementById('varianta-titlu').value || 'Varianta nouă';
+        const an = document.getElementById('varianta-an').value || '2025';
+        const desc = document.getElementById('varianta-desc').value || '';
+        const publica = document.getElementById('varianta-publica').checked;
+        
+        // Colectăm S1
+        const s1Items = document.querySelectorAll('#s1-container .exercitiu-item');
+        const s1 = [];
+        s1Items.forEach((item, idx) => {
+            const text = item.querySelector('textarea')?.value || '';
+            const optiuni = item.querySelectorAll('.optiune-item input[type="text"]');
+            const opts = Array.from(optiuni).map(inp => inp.value || '');
+            const corect = item.querySelector('select')?.value || '0';
+            const hint = item.querySelectorAll('.form-group')[4]?.querySelector('input')?.value || '';
+            const preview = item.querySelector('.preview img');
+            const imageData = preview ? preview.src : null;
+            s1.push({ 
+                id: idx+1, 
+                text, 
+                optiuni: opts, 
+                corect: parseInt(corect), 
+                hint,
+                imageData: imageData
+            });
+        });
+        
+        // Colectăm S2
+        const s2Items = document.querySelectorAll('#s2-container .exercitiu-item');
+        const s2 = [];
+        s2Items.forEach((item, idx) => {
+            const text = item.querySelectorAll('textarea')[0]?.value || '';
+            const barem = item.querySelectorAll('textarea')[1]?.value || '';
+            const tipSelect = item.querySelector('select');
+            const tip = tipSelect ? tipSelect.value : 'pseudocod';
+            const hint = item.querySelector('.form-group input')?.value || '';
+            const preview = item.querySelector('.preview img');
+            const imageData = preview ? preview.src : null;
+            s2.push({ 
+                id: idx+1, 
+                text, 
+                barem, 
+                tip, 
+                hint,
+                imageData: imageData
+            });
+        });
+        
+        // Colectăm S3
+        const s3Items = document.querySelectorAll('#s3-container .exercitiu-item');
+        const s3 = [];
+        s3Items.forEach((item, idx) => {
+            const isSubpuncte = item.dataset.tip === 'subpuncte';
+            const hint = item.querySelector('.form-group input')?.value || '';
+            const punctaj = item.querySelector('input[type="number"]')?.value || '15';
+            const preview = item.querySelector('.preview img');
+            const imageData = preview ? preview.src : null;
+            if (isSubpuncte) {
+                const cerinta = item.querySelectorAll('textarea')[0]?.value || '';
+                const punctA = item.querySelectorAll('textarea')[1]?.value || '';
+                const punctB = item.querySelectorAll('textarea')[2]?.value || '';
+                s3.push({
+                    id: idx+1,
+                    tip: 'subpuncte',
+                    cerinta,
+                    hint,
+                    punctA,
+                    punctB,
+                    punctaj: parseInt(punctaj),
+                    imageData: imageData
                 });
-        }
-
-        // ============================================================
-        // VARIANTE LISTA (PROFESOR)
-        // ============================================================
-        function incarcaVarianteLista() {
-            const container = document.getElementById('variante-lista-container');
-            if (!container) return;
-            
-            if (variantePublicate.length === 0) {
-                container.innerHTML = `
-                    <div class="empty-state">
-                        <i class="fas fa-folder-open"></i>
-                        <p>Nu ai publicat nicio variantă încă.</p>
-                    </div>
-                `;
-                return;
+            } else {
+                const cerinta = item.querySelectorAll('textarea')[0]?.value || '';
+                const solutie = item.querySelectorAll('textarea')[1]?.value || '';
+                s3.push({ 
+                    id: idx+1, 
+                    tip: 'normal',
+                    cerinta, 
+                    hint, 
+                    solutie, 
+                    punctaj: parseInt(punctaj),
+                    imageData: imageData
+                });
             }
-            
-            let html = '';
-            variantePublicate.forEach(v => {
-                const totalEx = v.s1.length + v.s2.length + v.s3.length;
-                const nrRezultate = rezultateElevi[v.id] ? rezultateElevi[v.id].length : 0;
-                const vizibilitate = v.publica ? 
-                    '<span class="badge-status public">🌍 Publică</span>' : 
-                    '<span class="badge-status private">🔒 Privată</span>';
-                html += `
-                    <div class="varianta-lista-item">
-                        <div class="info">
-                            <div class="titlu">${v.titlu} (${v.an})</div>
-                            <div class="detalii">
-                                ${totalEx} exerciții · ${nrRezultate} rezolvări · 
-                                <span class="badge-status published">Publicată</span>
-                                ${vizibilitate}
+        });
+        
+        const codAcces = Math.random().toString(36).substring(2, 8).toUpperCase();
+        const variantaId = Date.now();
+        
+        const varianta = {
+            id: variantaId,
+            titlu,
+            an,
+            desc,
+            s1,
+            s2,
+            s3,
+            codAcces: codAcces,
+            publica: publica,
+            dataCreare: new Date().toISOString(),
+            publicata: true,
+            autor: numeUtilizator || 'Profesor'
+        };
+        
+        variantePublicate.push(varianta);
+        localStorage.setItem('varianteBac', JSON.stringify(variantePublicate));
+        
+        const mesaj = publica ? 
+            '🌍 Varianta publică a fost creată! Toți elevii o pot vedea.' : 
+            '🔒 Varianta privată a fost creată! Codul este afișat mai jos.';
+        showLinkGenerat(codAcces, varianta.titlu, publica);
+        
+        incarcaVarianteSelectRezultate();
+        incarcaVarianteLista();
+        incarcaVariantePublice();
+        
+        // Resetăm container-ele
+        document.querySelectorAll('#s1-container .exercitiu-item').forEach(el => el.remove());
+        document.querySelectorAll('#s2-container .exercitiu-item').forEach(el => el.remove());
+        document.querySelectorAll('#s3-container .exercitiu-item').forEach(el => el.remove());
+        
+        // Adăugăm exerciții implicite
+        for (let i = 0; i < 5; i++) adaugaExercitiuS1();
+        for (let i = 0; i < 3; i++) adaugaExercitiuS2();
+        for (let i = 0; i < 3; i++) adaugaExercitiuS3();
+        
+        showToast(mesaj);
+    }
+
+    // ============================================================
+    // AFIȘEAZĂ COD GENERAT
+    // ============================================================
+    function showLinkGenerat(cod, titlu, publica) {
+        const container = document.getElementById('link-generat-container');
+        container.innerHTML = `
+            <div style="flex:1; min-width:200px;">
+                <strong style="color:var(--primary); font-size:1rem;">
+                    ${publica ? '🌍 Varianta publică' : '🔒 Varianta privată'}
+                </strong>
+                ${!publica ? `
+                    <div style="font-size:2rem; font-weight:700; font-family:monospace; letter-spacing:4px; color:var(--primary); padding:0.5rem 0;">
+                        ${cod}
+                    </div>
+                    <div style="font-size:0.85rem; color:var(--text-secondary);">
+                        <strong>📋 Test:</strong> ${titlu}
+                        <br>
+                        <span style="font-size:0.8rem;">Elevii trebuie să introducă acest cod în tab-ul "Elev - Rezolvă".</span>
+                    </div>
+                ` : `
+                    <div style="font-size:1.1rem; color:var(--success); padding:0.5rem 0;">
+                        ✅ Varianta este vizibilă pentru toți elevii
+                    </div>
+                    <div style="font-size:0.85rem; color:var(--text-secondary);">
+                        <strong>📋 Test:</strong> ${titlu}
+                        <br>
+                        <span style="font-size:0.8rem;">Elevii pot găsi această variantă în lista de variante publice.</span>
+                    </div>
+                `}
+            </div>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                ${!publica ? `
+                    <button class="btn btn-primary btn-sm" onclick="copiereCod('${cod}')">
+                        <i class="fas fa-copy"></i> Copiază cod
+                    </button>
+                ` : ''}
+                <button class="btn btn-outline btn-sm" onclick="document.getElementById('link-generat-container').style.display='none'">
+                    <i class="fas fa-times"></i> Închide
+                </button>
+            </div>
+        `;
+        container.style.display = 'flex';
+        container.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    // ============================================================
+    // COPIAZĂ COD
+    // ============================================================
+    function copiereCod(cod) {
+        navigator.clipboard.writeText(cod)
+            .then(() => showToast('✅ Cod copiat în clipboard!'))
+            .catch(() => {
+                const input = document.createElement('input');
+                input.value = cod;
+                document.body.appendChild(input);
+                input.select();
+                document.execCommand('copy');
+                document.body.removeChild(input);
+                showToast('✅ Cod copiat în clipboard!');
+            });
+    }
+
+    // ============================================================
+    // VARIANTE LISTA (PROFESOR)
+    // ============================================================
+    function incarcaVarianteLista() {
+        const container = document.getElementById('variante-lista-container');
+        if (!container) return;
+        
+        if (rolUtilizator !== 'teacher') {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-lock"></i>
+                    <p>Accesul la această secțiune este disponibil doar pentru profesori.</p>
+                </div>
+            `;
+            return;
+        }
+        
+        if (variantePublicate.length === 0) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-folder-open"></i>
+                    <p>Nu ai publicat nicio variantă încă.</p>
+                </div>
+            `;
+            return;
+        }
+        
+        let html = '';
+        variantePublicate.forEach(v => {
+            const totalEx = v.s1.length + v.s2.length + v.s3.length;
+            const nrRezultate = rezultateElevi[v.id] ? rezultateElevi[v.id].length : 0;
+            const vizibilitate = v.publica ? 
+                '<span class="badge-status public">🌍 Publică</span>' : 
+                '<span class="badge-status private">🔒 Privată</span>';
+            html += `
+                <div class="varianta-lista-item">
+                    <div class="info">
+                        <div class="titlu">${v.titlu} (${v.an})</div>
+                        <div class="detalii">
+                            ${totalEx} exerciții · ${nrRezultate} rezolvări · 
+                            <span class="badge-status published">Publicată</span>
+                            ${vizibilitate}
+                            ${v.autor ? `· ✍️ ${v.autor}` : ''}
+                        </div>
+                        ${!v.publica ? `
+                            <div class="cod-acces">
+                                <i class="fas fa-key"></i> Cod acces: <strong>${v.codAcces}</strong>
                             </div>
-                            ${!v.publica ? `
-                                <div class="cod-acces">
-                                    <i class="fas fa-key"></i> Cod acces: <strong>${v.codAcces}</strong>
+                        ` : ''}
+                    </div>
+                    <div class="actions" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                        <button class="btn btn-outline btn-sm" onclick="copiereCod('${v.codAcces}')">
+                            <i class="fas fa-copy"></i> Copiază cod
+                        </button>
+                        <button class="btn btn-danger btn-sm" onclick="stergeVarianta(${v.id})">
+                            <i class="fas fa-trash"></i> Șterge
+                        </button>
+                    </div>
+                </div>
+            `;
+        });
+        container.innerHTML = html;
+    }
+
+    function stergeVarianta(variantaId) {
+        if (!confirm('Sigur dorești să ștergi această variantă?')) return;
+        variantePublicate = variantePublicate.filter(v => v.id !== variantaId);
+        localStorage.setItem('varianteBac', JSON.stringify(variantePublicate));
+        delete rezultateElevi[variantaId];
+        localStorage.setItem('rezultateElevi', JSON.stringify(rezultateElevi));
+        showToast('🗑️ Varianta a fost ștearsă!');
+        incarcaVarianteLista();
+        incarcaVarianteSelectRezultate();
+        incarcaVariantePublice();
+    }
+
+    // ============================================================
+    // REZULTATE (PROFESOR - vede toate rezultatele)
+    // ============================================================
+    function incarcaVarianteSelectRezultate() {
+        const select = document.getElementById('varianta-select-rezultate');
+        if (!select) return;
+        
+        if (rolUtilizator !== 'teacher') {
+            select.innerHTML = '<option value="">-- Acces disponibil doar pentru profesori --</option>';
+            return;
+        }
+        
+        select.innerHTML = '<option value="">-- Selectează o variantă --</option>';
+        variantePublicate.forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = v.id;
+            opt.textContent = `${v.titlu} (${v.an})${v.publica ? ' 🌍' : ' 🔒'}`;
+            select.appendChild(opt);
+        });
+    }
+
+    function incarcaRezultate() {
+        const select = document.getElementById('varianta-select-rezultate');
+        const id = parseInt(select.value);
+        const container = document.getElementById('rezultate-container');
+        
+        if (!container) return;
+        
+        if (rolUtilizator !== 'teacher') {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-lock"></i>
+                    <p>Accesul la această secțiune este disponibil doar pentru profesori.</p>
+                </div>
+            `;
+            return;
+        }
+        
+        if (!id || !rezultateElevi[id] || rezultateElevi[id].length === 0) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-inbox"></i>
+                    <p>Nu există rezultate pentru varianta selectată.</p>
+                </div>
+            `;
+            return;
+        }
+        
+        const rezultate = rezultateElevi[id];
+        const varianta = variantePublicate.find(v => v.id === id);
+        
+        let html = '';
+        rezultate.forEach((r, ri) => {
+            const statusClass = r.status === 'graded' ? 'graded' : 'pending';
+            const statusText = r.status === 'graded' ? '✅ Notat' : '⏳ În așteptare';
+            
+            html += `
+                <div class="rezultat-elev" id="rezultat-${r.id}">
+                    <div class="elev-info">
+                        <strong><i class="fas fa-user"></i> ${r.numeElev}</strong>
+                        <span style="font-size:0.8rem; color:var(--text-secondary);">${new Date(r.data).toLocaleString()}</span>
+                        <span class="badge-status ${statusClass}">${statusText}</span>
+                    </div>
+                    
+                    <div style="margin-top:0.5rem;">
+                        <h4 style="color:var(--primary); font-size:0.9rem;">Subiectul I - Grilă</h4>
+                        ${r.s1.map((rasp, idx) => {
+                            const corect = varianta?.s1[idx]?.corect;
+                            const isCorect = rasp === corect;
+                            return `
+                                <div style="display:flex; align-items:center; gap:0.5rem; font-size:0.85rem; padding:0.2rem 0; flex-wrap:wrap;">
+                                    <span>Q${idx+1}:</span>
+                                    <span>Răspuns: ${rasp !== -1 ? String.fromCharCode(65 + rasp) : 'N/A'}</span>
+                                    ${corect !== undefined ? `
+                                        <span style="color:${isCorect ? 'var(--success)' : 'var(--danger)'};">
+                                            ${isCorect ? '✅ Corect' : '❌ Greșit'}
+                                        </span>
+                                        <span style="font-size:0.75rem; color:var(--text-secondary);">(corect: ${String.fromCharCode(65 + corect)})</span>
+                                    ` : ''}
+                                    <button class="btn btn-outline btn-sm" onclick="toggleFeedback(${r.id}, 's1', ${idx})">
+                                        <i class="fas fa-comment"></i> Feedback
+                                    </button>
+                                    <div id="feedback-s1-${r.id}-${idx}" style="display:none; width:100%; margin-top:0.3rem;">
+                                        <textarea class="feedback-input" id="fb-s1-${r.id}-${idx}" placeholder="Scrie feedback pentru acest răspuns...">${r.feedback?.s1?.[idx] || ''}</textarea>
+                                        <button class="btn btn-primary btn-sm" onclick="salveazaFeedback(${r.id}, 's1', ${idx})" style="margin-top:0.3rem;">
+                                            <i class="fas fa-save"></i> Salvează feedback
+                                        </button>
+                                    </div>
                                 </div>
-                            ` : ''}
-                        </div>
-                        <div class="actions" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-                            <button class="btn btn-outline btn-sm" onclick="copiereCod('${v.codAcces}')">
-                                <i class="fas fa-copy"></i> Copiază cod
-                            </button>
-                            <button class="btn btn-danger btn-sm" onclick="stergeVarianta(${v.id})">
-                                <i class="fas fa-trash"></i> Șterge
-                            </button>
-                        </div>
+                            `;
+                        }).join('')}
                     </div>
-                `;
-            });
-            container.innerHTML = html;
-        }
-
-        function stergeVarianta(variantaId) {
-            if (!confirm('Sigur dorești să ștergi această variantă?')) return;
-            variantePublicate = variantePublicate.filter(v => v.id !== variantaId);
-            localStorage.setItem('varianteBac', JSON.stringify(variantePublicate));
-            delete rezultateElevi[variantaId];
-            localStorage.setItem('rezultateElevi', JSON.stringify(rezultateElevi));
-            showToast('🗑️ Varianta a fost ștearsă!');
-            incarcaVarianteLista();
-            incarcaVarianteSelectRezultate();
-            incarcaVariantePublice();
-        }
-
-        // ============================================================
-        // REZULTATE (PROFESOR - vede toate rezultatele)
-        // ============================================================
-        function incarcaVarianteSelectRezultate() {
-            const select = document.getElementById('varianta-select-rezultate');
-            if (!select) return;
-            
-            select.innerHTML = '<option value="">-- Selectează o variantă --</option>';
-            variantePublicate.forEach(v => {
-                const opt = document.createElement('option');
-                opt.value = v.id;
-                opt.textContent = `${v.titlu} (${v.an})${v.publica ? ' 🌍' : ' 🔒'}`;
-                select.appendChild(opt);
-            });
-        }
-
-        function incarcaRezultate() {
-            const select = document.getElementById('varianta-select-rezultate');
-            const id = parseInt(select.value);
-            const container = document.getElementById('rezultate-container');
-            
-            if (!container) return;
-            
-            if (!id || !rezultateElevi[id] || rezultateElevi[id].length === 0) {
-                container.innerHTML = `
-                    <div class="empty-state">
-                        <i class="fas fa-inbox"></i>
-                        <p>Nu există rezultate pentru varianta selectată.</p>
+                    
+                    <div style="margin-top:0.5rem;">
+                        <h4 style="color:var(--warning); font-size:0.9rem;">Subiectul II - Pseudocod / Programare</h4>
+                        ${r.s2.map((rasp, idx) => `
+                            <div style="font-size:0.85rem; padding:0.2rem 0;">
+                                <span>Q${idx+1}:</span>
+                                <div class="raspuns-elev">${rasp || '(lipsă răspuns)'}</div>
+                                <button class="btn btn-outline btn-sm" onclick="toggleFeedback(${r.id}, 's2', ${idx})">
+                                    <i class="fas fa-comment"></i> Feedback
+                                </button>
+                                <div id="feedback-s2-${r.id}-${idx}" style="display:none; width:100%; margin-top:0.3rem;">
+                                    <textarea class="feedback-input" id="fb-s2-${r.id}-${idx}" placeholder="Scrie feedback pentru acest răspuns...">${r.feedback?.s2?.[idx] || ''}</textarea>
+                                    <button class="btn btn-primary btn-sm" onclick="salveazaFeedback(${r.id}, 's2', ${idx})" style="margin-top:0.3rem;">
+                                        <i class="fas fa-save"></i> Salvează feedback
+                                    </button>
+                                </div>
+                            </div>
+                        `).join('')}
                     </div>
-                `;
+                    
+                    <div style="margin-top:0.5rem;">
+                        <h4 style="color:var(--danger); font-size:0.9rem;">Subiectul III - Programare C++</h4>
+                        ${r.s3.map((rasp, idx) => `
+                            <div style="font-size:0.85rem; padding:0.2rem 0;">
+                                <span>Q${idx+1}:</span>
+                                <div class="raspuns-elev">${rasp || '(lipsă răspuns)'}</div>
+                                <button class="btn btn-outline btn-sm" onclick="toggleFeedback(${r.id}, 's3', ${idx})">
+                                    <i class="fas fa-comment"></i> Feedback
+                                </button>
+                                <div id="feedback-s3-${r.id}-${idx}" style="display:none; width:100%; margin-top:0.3rem;">
+                                    <textarea class="feedback-input" id="fb-s3-${r.id}-${idx}" placeholder="Scrie feedback pentru acest răspuns...">${r.feedback?.s3?.[idx] || ''}</textarea>
+                                    <button class="btn btn-primary btn-sm" onclick="salveazaFeedback(${r.id}, 's3', ${idx})" style="margin-top:0.3rem;">
+                                        <i class="fas fa-save"></i> Salvează feedback
+                                    </button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                    
+                    <div style="margin-top:0.8rem; display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; border-top:1px solid var(--border-color); padding-top:0.5rem;">
+                        <span style="font-weight:600;">Notă:</span>
+                        <input class="nota-input" type="number" id="nota_${r.id}" min="0" max="10" step="0.5" placeholder="0-10" value="${r.nota !== null ? r.nota : ''}" />
+                        <button class="btn btn-primary btn-sm" onclick="salveazaNota(${r.id}, ${id})">
+                            <i class="fas fa-save"></i> Salvează notă
+                        </button>
+                        ${r.nota !== null ? `<span style="color:var(--success); font-weight:700;">Nota: ${r.nota}/10</span>` : ''}
+                        <button class="btn btn-success btn-sm" onclick="finalizeazaEvaluare(${r.id}, ${id})">
+                            <i class="fas fa-check-double"></i> Finalizează evaluarea
+                        </button>
+                    </div>
+                </div>
+            `;
+        });
+        container.innerHTML = html;
+    }
+
+    function toggleFeedback(rezultatId, subiect, index) {
+        const el = document.getElementById(`feedback-${subiect}-${rezultatId}-${index}`);
+        if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function salveazaFeedback(rezultatId, subiect, index) {
+        const textarea = document.getElementById(`fb-${subiect}-${rezultatId}-${index}`);
+        if (!textarea) return;
+        const feedbackText = textarea.value;
+        
+        for (const variantaId in rezultateElevi) {
+            const rezultate = rezultateElevi[variantaId];
+            const idx = rezultate.findIndex(r => r.id === rezultatId);
+            if (idx !== -1) {
+                if (!rezultate[idx].feedback) rezultate[idx].feedback = { s1: [], s2: [], s3: [] };
+                const map = { s1: 's1', s2: 's2', s3: 's3' };
+                const key = map[subiect];
+                if (!rezultate[idx].feedback[key]) rezultate[idx].feedback[key] = [];
+                rezultate[idx].feedback[key][index] = feedbackText;
+                rezultateElevi[variantaId] = rezultate;
+                localStorage.setItem('rezultateElevi', JSON.stringify(rezultateElevi));
+                showToast('✅ Feedback salvat!');
+                const el = document.getElementById(`feedback-${subiect}-${rezultatId}-${index}`);
+                if (el) el.style.display = 'none';
                 return;
             }
+        }
+        showToast('❌ Eroare la salvarea feedback-ului.', 'error');
+    }
+
+    function salveazaNota(rezultatId, variantaId) {
+        const input = document.getElementById(`nota_${rezultatId}`);
+        const nota = parseFloat(input.value);
+        if (isNaN(nota) || nota < 0 || nota > 10) {
+            showToast('⚠️ Te rugăm să introduci o notă între 0 și 10.', 'warning');
+            return;
+        }
+        const rezultate = rezultateElevi[variantaId] || [];
+        const idx = rezultate.findIndex(r => r.id === rezultatId);
+        if (idx === -1) return;
+        rezultate[idx].nota = nota;
+        rezultate[idx].status = 'pending';
+        rezultateElevi[variantaId] = rezultate;
+        localStorage.setItem('rezultateElevi', JSON.stringify(rezultateElevi));
+        showToast('✅ Nota a fost salvată!');
+        incarcaRezultate();
+    }
+
+    function finalizeazaEvaluare(rezultatId, variantaId) {
+        if (!confirm('Sigur dorești să finalizezi evaluarea acestui elev?')) return;
+        const rezultate = rezultateElevi[variantaId] || [];
+        const idx = rezultate.findIndex(r => r.id === rezultatId);
+        if (idx === -1) return;
+        rezultate[idx].status = 'graded';
+        rezultateElevi[variantaId] = rezultate;
+        localStorage.setItem('rezultateElevi', JSON.stringify(rezultateElevi));
+        showToast('✅ Evaluarea a fost finalizată!');
+        incarcaRezultate();
+    }
+
+    // ============================================================
+    // REZULTATELE ELEVULUI (doar propriile rezultate)
+    // ============================================================
+    function incarcaRezultateElev() {
+        const container = document.getElementById('rezultate-elev-container');
+        if (!container) return;
+        
+        const numeElev = localStorage.getItem('numeElevCurent') || 'Elev';
+        
+        const rezultateElev = [];
+        for (const variantaId in rezultateElevi) {
+            const rezultate = rezultateElevi[variantaId];
+            rezultate.forEach(r => {
+                if (r.numeElev === numeElev) {
+                    const varianta = variantePublicate.find(v => v.id === r.variantaId);
+                    rezultateElev.push({
+                        ...r,
+                        variantaTitlu: varianta ? varianta.titlu : 'Varianta necunoscută',
+                        variantaAn: varianta ? varianta.an : ''
+                    });
+                }
+            });
+        }
+        
+        rezultateElev.sort((a, b) => new Date(b.data) - new Date(a.data));
+        
+        if (rezultateElev.length === 0) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-inbox"></i>
+                    <p>Nu ai rezolvat încă nicio variantă.</p>
+                    ${rolUtilizator === 'guest' ? '<p style="font-size:0.85rem; margin-top:0.5rem;">Conectează-te pentru a-ți salva rezultatele.</p>' : ''}
+                </div>
+            `;
+            return;
+        }
+        
+        let html = `
+            <div style="background:var(--primary-light); padding:0.8rem 1.2rem; border-radius:12px; margin-bottom:1rem;">
+                <strong><i class="fas fa-user"></i> Rezultatele pentru: ${numeElev}</strong>
+                <span style="font-size:0.85rem; color:var(--text-secondary); margin-left:0.5rem;">(${rezultateElev.length} rezolvări)</span>
+            </div>
+        `;
+        
+        rezultateElev.forEach((r) => {
+            const statusClass = r.status === 'graded' ? 'graded' : 'pending';
+            const statusText = r.status === 'graded' ? '✅ Notat' : '⏳ În așteptare';
             
-            const rezultate = rezultateElevi[id];
-            const varianta = variantePublicate.find(v => v.id === id);
+            const varianta = variantePublicate.find(v => v.id === r.variantaId);
+            let corecteS1 = 0;
+            if (varianta && varianta.s1) {
+                r.s1.forEach((rasp, idx) => {
+                    if (rasp === varianta.s1[idx]?.corect) corecteS1++;
+                });
+            }
             
-            let html = '';
-            rezultate.forEach((r, ri) => {
-                const statusClass = r.status === 'graded' ? 'graded' : 'pending';
-                const statusText = r.status === 'graded' ? '✅ Notat' : '⏳ În așteptare';
-                
-                html += `
-                    <div class="rezultat-elev" id="rezultat-${r.id}">
-                        <div class="elev-info">
-                            <strong><i class="fas fa-user"></i> ${r.numeElev}</strong>
-                            <span style="font-size:0.8rem; color:var(--text-secondary);">${new Date(r.data).toLocaleString()}</span>
-                            <span class="badge-status ${statusClass}">${statusText}</span>
+            html += `
+                <div class="rezultat-elev" style="border-left-color: ${r.status === 'graded' ? 'var(--success)' : 'var(--warning)'};">
+                    <div class="elev-info">
+                        <strong><i class="fas fa-file-alt"></i> ${r.variantaTitlu} ${r.variantaAn ? '(' + r.variantaAn + ')' : ''}</strong>
+                        <span style="font-size:0.8rem; color:var(--text-secondary);">${new Date(r.data).toLocaleString()}</span>
+                        <span class="badge-status ${statusClass}">${statusText}</span>
+                    </div>
+                    
+                    ${r.nota !== null ? `
+                        <div style="margin:0.5rem 0; padding:0.5rem 1rem; background:var(--bg-card); border-radius:8px; border-left:4px solid var(--primary);">
+                            <strong style="font-size:1.2rem; color:var(--primary);">Nota: ${r.nota}/10</strong>
                         </div>
-                        
-                        <div style="margin-top:0.5rem;">
-                            <h4 style="color:var(--primary); font-size:0.9rem;">Subiectul I - Grilă</h4>
+                    ` : `
+                        <div style="margin:0.5rem 0; padding:0.5rem 1rem; background:var(--bg-card); border-radius:8px; border-left:4px solid var(--warning);">
+                            <span style="color:var(--warning);">⏳ În așteptarea evaluării de către profesor...</span>
+                        </div>
+                    `}
+                    
+                    <div style="font-size:0.85rem; color:var(--text-secondary);">
+                        <span>📝 Grilă: ${corecteS1}/${r.s1.length} corecte</span>
+                        <span style="margin-left:0.5rem;">•</span>
+                        <span>📝 Pseudocod: ${r.s2.filter(s => s && s.trim().length > 0).length} răspunsuri</span>
+                        <span style="margin-left:0.5rem;">•</span>
+                        <span>📝 Programare: ${r.s3.filter(s => s && s.trim().length > 0).length} răspunsuri</span>
+                    </div>
+                    
+                    <button class="btn btn-outline btn-sm" onclick="toggleDetaliiRezultat(${r.id})" style="margin-top:0.5rem;">
+                        <i class="fas fa-chevron-down"></i> Vezi detalii
+                    </button>
+                    <div id="detalii-rezultat-${r.id}" style="display:none; margin-top:0.5rem;">
+                        <div style="background:var(--bg-card); padding:0.8rem; border-radius:8px;">
+                            <h5 style="color:var(--primary);">Subiectul I - Grilă</h5>
                             ${r.s1.map((rasp, idx) => {
                                 const corect = varianta?.s1[idx]?.corect;
                                 const isCorect = rasp === corect;
                                 return `
-                                    <div style="display:flex; align-items:center; gap:0.5rem; font-size:0.85rem; padding:0.2rem 0; flex-wrap:wrap;">
-                                        <span>Q${idx+1}:</span>
-                                        <span>Răspuns: ${rasp !== -1 ? String.fromCharCode(65 + rasp) : 'N/A'}</span>
+                                    <div style="font-size:0.85rem; padding:0.2rem 0;">
+                                        Q${idx+1}: Răspuns: ${rasp !== -1 ? String.fromCharCode(65 + rasp) : 'N/A'}
                                         ${corect !== undefined ? `
-                                            <span style="color:${isCorect ? 'var(--success)' : 'var(--danger)'};">
-                                                ${isCorect ? '✅ Corect' : '❌ Greșit'}
+                                            <span style="color:${isCorect ? 'var(--success)' : 'var(--danger)'}; margin-left:0.5rem;">
+                                                ${isCorect ? '✅' : '❌'} (corect: ${String.fromCharCode(65 + corect)})
                                             </span>
-                                            <span style="font-size:0.75rem; color:var(--text-secondary);">(corect: ${String.fromCharCode(65 + corect)})</span>
                                         ` : ''}
-                                        <button class="btn btn-outline btn-sm" onclick="toggleFeedback(${r.id}, 's1', ${idx})">
-                                            <i class="fas fa-comment"></i> Feedback
-                                        </button>
-                                        <div id="feedback-s1-${r.id}-${idx}" style="display:none; width:100%; margin-top:0.3rem;">
-                                            <textarea class="feedback-input" id="fb-s1-${r.id}-${idx}" placeholder="Scrie feedback pentru acest răspuns...">${r.feedback?.s1?.[idx] || ''}</textarea>
-                                            <button class="btn btn-primary btn-sm" onclick="salveazaFeedback(${r.id}, 's1', ${idx})" style="margin-top:0.3rem;">
-                                                <i class="fas fa-save"></i> Salvează feedback
-                                            </button>
-                                        </div>
                                     </div>
                                 `;
                             }).join('')}
-                        </div>
-                        
-                        <div style="margin-top:0.5rem;">
-                            <h4 style="color:var(--warning); font-size:0.9rem;">Subiectul II - Pseudocod / Programare</h4>
+                            
+                            <h5 style="color:var(--warning); margin-top:0.5rem;">Subiectul II - Pseudocod</h5>
                             ${r.s2.map((rasp, idx) => `
                                 <div style="font-size:0.85rem; padding:0.2rem 0;">
-                                    <span>Q${idx+1}:</span>
-                                    <div class="raspuns-elev">${rasp || '(lipsă răspuns)'}</div>
-                                    <button class="btn btn-outline btn-sm" onclick="toggleFeedback(${r.id}, 's2', ${idx})">
-                                        <i class="fas fa-comment"></i> Feedback
-                                    </button>
-                                    <div id="feedback-s2-${r.id}-${idx}" style="display:none; width:100%; margin-top:0.3rem;">
-                                        <textarea class="feedback-input" id="fb-s2-${r.id}-${idx}" placeholder="Scrie feedback pentru acest răspuns...">${r.feedback?.s2?.[idx] || ''}</textarea>
-                                        <button class="btn btn-primary btn-sm" onclick="salveazaFeedback(${r.id}, 's2', ${idx})" style="margin-top:0.3rem;">
-                                            <i class="fas fa-save"></i> Salvează feedback
-                                        </button>
-                                    </div>
+                                    Q${idx+1}: ${rasp || '(lipsă răspuns)'}
                                 </div>
                             `).join('')}
-                        </div>
-                        
-                        <div style="margin-top:0.5rem;">
-                            <h4 style="color:var(--danger); font-size:0.9rem;">Subiectul III - Programare C++</h4>
+                            
+                            <h5 style="color:var(--danger); margin-top:0.5rem;">Subiectul III - Programare C++</h5>
                             ${r.s3.map((rasp, idx) => `
                                 <div style="font-size:0.85rem; padding:0.2rem 0;">
-                                    <span>Q${idx+1}:</span>
-                                    <div class="raspuns-elev">${rasp || '(lipsă răspuns)'}</div>
-                                    <button class="btn btn-outline btn-sm" onclick="toggleFeedback(${r.id}, 's3', ${idx})">
-                                        <i class="fas fa-comment"></i> Feedback
-                                    </button>
-                                    <div id="feedback-s3-${r.id}-${idx}" style="display:none; width:100%; margin-top:0.3rem;">
-                                        <textarea class="feedback-input" id="fb-s3-${r.id}-${idx}" placeholder="Scrie feedback pentru acest răspuns...">${r.feedback?.s3?.[idx] || ''}</textarea>
-                                        <button class="btn btn-primary btn-sm" onclick="salveazaFeedback(${r.id}, 's3', ${idx})" style="margin-top:0.3rem;">
-                                            <i class="fas fa-save"></i> Salvează feedback
-                                        </button>
-                                    </div>
+                                    Q${idx+1}: ${rasp || '(lipsă răspuns)'}
                                 </div>
                             `).join('')}
                         </div>
-                        
-                        <div style="margin-top:0.8rem; display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; border-top:1px solid var(--border-color); padding-top:0.5rem;">
-                            <span style="font-weight:600;">Notă:</span>
-                            <input class="nota-input" type="number" id="nota_${r.id}" min="0" max="10" step="0.5" placeholder="0-10" value="${r.nota !== null ? r.nota : ''}" />
-                            <button class="btn btn-primary btn-sm" onclick="salveazaNota(${r.id}, ${id})">
-                                <i class="fas fa-save"></i> Salvează notă
-                            </button>
-                            ${r.nota !== null ? `<span style="color:var(--success); font-weight:700;">Nota: ${r.nota}/10</span>` : ''}
-                            <button class="btn btn-success btn-sm" onclick="finalizeazaEvaluare(${r.id}, ${id})">
-                                <i class="fas fa-check-double"></i> Finalizează evaluarea
-                            </button>
-                        </div>
                     </div>
-                `;
-            });
-            container.innerHTML = html;
-        }
-
-        function toggleFeedback(rezultatId, subiect, index) {
-            const el = document.getElementById(`feedback-${subiect}-${rezultatId}-${index}`);
-            if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
-        }
-
-        function salveazaFeedback(rezultatId, subiect, index) {
-            const textarea = document.getElementById(`fb-${subiect}-${rezultatId}-${index}`);
-            if (!textarea) return;
-            const feedbackText = textarea.value;
-            
-            for (const variantaId in rezultateElevi) {
-                const rezultate = rezultateElevi[variantaId];
-                const idx = rezultate.findIndex(r => r.id === rezultatId);
-                if (idx !== -1) {
-                    if (!rezultate[idx].feedback) rezultate[idx].feedback = { s1: [], s2: [], s3: [] };
-                    const map = { s1: 's1', s2: 's2', s3: 's3' };
-                    const key = map[subiect];
-                    if (!rezultate[idx].feedback[key]) rezultate[idx].feedback[key] = [];
-                    rezultate[idx].feedback[key][index] = feedbackText;
-                    rezultateElevi[variantaId] = rezultate;
-                    localStorage.setItem('rezultateElevi', JSON.stringify(rezultateElevi));
-                    showToast('✅ Feedback salvat!');
-                    const el = document.getElementById(`feedback-${subiect}-${rezultatId}-${index}`);
-                    if (el) el.style.display = 'none';
-                    return;
-                }
-            }
-            showToast('❌ Eroare la salvarea feedback-ului.');
-        }
-
-        function salveazaNota(rezultatId, variantaId) {
-            const input = document.getElementById(`nota_${rezultatId}`);
-            const nota = parseFloat(input.value);
-            if (isNaN(nota) || nota < 0 || nota > 10) {
-                showToast('⚠️ Te rugăm să introduci o notă între 0 și 10.');
-                return;
-            }
-            const rezultate = rezultateElevi[variantaId] || [];
-            const idx = rezultate.findIndex(r => r.id === rezultatId);
-            if (idx === -1) return;
-            rezultate[idx].nota = nota;
-            rezultate[idx].status = 'pending';
-            rezultateElevi[variantaId] = rezultate;
-            localStorage.setItem('rezultateElevi', JSON.stringify(rezultateElevi));
-            showToast('✅ Nota a fost salvată!');
-            incarcaRezultate();
-        }
-
-        function finalizeazaEvaluare(rezultatId, variantaId) {
-            if (!confirm('Sigur dorești să finalizezi evaluarea acestui elev?')) return;
-            const rezultate = rezultateElevi[variantaId] || [];
-            const idx = rezultate.findIndex(r => r.id === rezultatId);
-            if (idx === -1) return;
-            rezultate[idx].status = 'graded';
-            rezultateElevi[variantaId] = rezultate;
-            localStorage.setItem('rezultateElevi', JSON.stringify(rezultateElevi));
-            showToast('✅ Evaluarea a fost finalizată!');
-            incarcaRezultate();
-        }
-
-        // ============================================================
-        // REZULTATELE ELEVULUI (doar propriile rezultate)
-        // ============================================================
-        function incarcaRezultateElev() {
-            const container = document.getElementById('rezultate-elev-container');
-            if (!container) return;
-            
-            // Obținem numele elevului din localStorage
-            const numeElev = localStorage.getItem('numeElevCurent') || 'Elev';
-            
-            // Colectăm toate rezultatele care aparțin acestui elev
-            const rezultateElev = [];
-            for (const variantaId in rezultateElevi) {
-                const rezultate = rezultateElevi[variantaId];
-                rezultate.forEach(r => {
-                    if (r.numeElev === numeElev) {
-                        // Găsim varianta pentru a afișa titlul
-                        const varianta = variantePublicate.find(v => v.id === r.variantaId);
-                        rezultateElev.push({
-                            ...r,
-                            variantaTitlu: varianta ? varianta.titlu : 'Varianta necunoscută',
-                            variantaAn: varianta ? varianta.an : ''
-                        });
-                    }
-                });
-            }
-            
-            // Sortăm descrescător după dată
-            rezultateElev.sort((a, b) => new Date(b.data) - new Date(a.data));
-            
-            if (rezultateElev.length === 0) {
-                container.innerHTML = `
-                    <div class="empty-state">
-                        <i class="fas fa-inbox"></i>
-                        <p>Nu ai rezolvat încă nicio variantă.</p>
-                    </div>
-                `;
-                return;
-            }
-            
-            let html = `
-                <div style="background:var(--primary-light); padding:0.8rem 1.2rem; border-radius:12px; margin-bottom:1rem;">
-                    <strong><i class="fas fa-user"></i> Rezultatele pentru: ${numeElev}</strong>
-                    <span style="font-size:0.85rem; color:var(--text-secondary); margin-left:0.5rem;">(${rezultateElev.length} rezolvări)</span>
                 </div>
             `;
-            
-            rezultateElev.forEach((r) => {
-                const statusClass = r.status === 'graded' ? 'graded' : 'pending';
-                const statusText = r.status === 'graded' ? '✅ Notat' : '⏳ În așteptare';
-                
-                // Calculează câte răspunsuri corecte la grilă
-                const varianta = variantePublicate.find(v => v.id === r.variantaId);
-                let corecteS1 = 0;
-                if (varianta && varianta.s1) {
-                    r.s1.forEach((rasp, idx) => {
-                        if (rasp === varianta.s1[idx]?.corect) corecteS1++;
-                    });
-                }
-                
-                html += `
-                    <div class="rezultat-elev" style="border-left-color: ${r.status === 'graded' ? 'var(--success)' : 'var(--warning)'};">
-                        <div class="elev-info">
-                            <strong><i class="fas fa-file-alt"></i> ${r.variantaTitlu} ${r.variantaAn ? '(' + r.variantaAn + ')' : ''}</strong>
-                            <span style="font-size:0.8rem; color:var(--text-secondary);">${new Date(r.data).toLocaleString()}</span>
-                            <span class="badge-status ${statusClass}">${statusText}</span>
-                        </div>
-                        
-                        ${r.nota !== null ? `
-                            <div style="margin:0.5rem 0; padding:0.5rem 1rem; background:var(--bg-card); border-radius:8px; border-left:4px solid var(--primary);">
-                                <strong style="font-size:1.2rem; color:var(--primary);">Nota: ${r.nota}/10</strong>
-                            </div>
-                        ` : `
-                            <div style="margin:0.5rem 0; padding:0.5rem 1rem; background:var(--bg-card); border-radius:8px; border-left:4px solid var(--warning);">
-                                <span style="color:var(--warning);">⏳ În așteptarea evaluării de către profesor...</span>
-                            </div>
-                        `}
-                        
-                        <div style="font-size:0.85rem; color:var(--text-secondary);">
-                            <span>📝 Grilă: ${corecteS1}/${r.s1.length} corecte</span>
-                            <span style="margin-left:0.5rem;">•</span>
-                            <span>📝 Pseudocod: ${r.s2.filter(s => s && s.trim().length > 0).length} răspunsuri</span>
-                            <span style="margin-left:0.5rem;">•</span>
-                            <span>📝 Programare: ${r.s3.filter(s => s && s.trim().length > 0).length} răspunsuri</span>
-                        </div>
-                        
-                        <button class="btn btn-outline btn-sm" onclick="toggleDetaliiRezultat(${r.id})" style="margin-top:0.5rem;">
-                            <i class="fas fa-chevron-down"></i> Vezi detalii
-                        </button>
-                        <div id="detalii-rezultat-${r.id}" style="display:none; margin-top:0.5rem;">
-                            <div style="background:var(--bg-card); padding:0.8rem; border-radius:8px;">
-                                <h5 style="color:var(--primary);">Subiectul I - Grilă</h5>
-                                ${r.s1.map((rasp, idx) => {
-                                    const corect = varianta?.s1[idx]?.corect;
-                                    const isCorect = rasp === corect;
-                                    return `
-                                        <div style="font-size:0.85rem; padding:0.2rem 0;">
-                                            Q${idx+1}: Răspuns: ${rasp !== -1 ? String.fromCharCode(65 + rasp) : 'N/A'}
-                                            ${corect !== undefined ? `
-                                                <span style="color:${isCorect ? 'var(--success)' : 'var(--danger)'}; margin-left:0.5rem;">
-                                                    ${isCorect ? '✅' : '❌'} (corect: ${String.fromCharCode(65 + corect)})
-                                                </span>
-                                            ` : ''}
-                                        </div>
-                                    `;
-                                }).join('')}
-                                
-                                <h5 style="color:var(--warning); margin-top:0.5rem;">Subiectul II - Pseudocod</h5>
-                                ${r.s2.map((rasp, idx) => `
-                                    <div style="font-size:0.85rem; padding:0.2rem 0;">
-                                        Q${idx+1}: ${rasp || '(lipsă răspuns)'}
-                                    </div>
-                                `).join('')}
-                                
-                                <h5 style="color:var(--danger); margin-top:0.5rem;">Subiectul III - Programare C++</h5>
-                                ${r.s3.map((rasp, idx) => `
-                                    <div style="font-size:0.85rem; padding:0.2rem 0;">
-                                        Q${idx+1}: ${rasp || '(lipsă răspuns)'}
-                                    </div>
-                                `).join('')}
-                            </div>
-                        </div>
-                    </div>
-                `;
-            });
-            
-            container.innerHTML = html;
-        }
+        });
+        
+        container.innerHTML = html;
+    }
 
-        function toggleDetaliiRezultat(rezultatId) {
-            const el = document.getElementById(`detalii-rezultat-${rezultatId}`);
-            if (el) {
-                el.style.display = el.style.display === 'none' ? 'block' : 'none';
-                const btn = el.parentElement.querySelector('.btn');
-                if (btn) {
-                    btn.innerHTML = el.style.display === 'none' ? 
-                        '<i class="fas fa-chevron-down"></i> Vezi detalii' : 
-                        '<i class="fas fa-chevron-up"></i> Ascunde detalii';
-                }
+    function toggleDetaliiRezultat(rezultatId) {
+        const el = document.getElementById(`detalii-rezultat-${rezultatId}`);
+        if (el) {
+            el.style.display = el.style.display === 'none' ? 'block' : 'none';
+            const btn = el.parentElement.querySelector('.btn');
+            if (btn) {
+                btn.innerHTML = el.style.display === 'none' ? 
+                    '<i class="fas fa-chevron-down"></i> Vezi detalii' : 
+                    '<i class="fas fa-chevron-up"></i> Ascunde detalii';
             }
         }
+    }
 
-        // ============================================================
-        // TOAST & RESET
-        // ============================================================
-        function showToast(message) {
-            const toast = document.createElement('div');
-            toast.className = 'toast';
-            toast.textContent = message;
-            document.body.appendChild(toast);
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                toast.style.transition = 'opacity 0.5s';
-                setTimeout(() => toast.remove(), 500);
-            }, 3000);
-        }
-
-        function resetVarianta() {
-            if (!confirm('Sigur dorești să resetezi toate exercițiile?')) return;
-            document.querySelectorAll('#s1-container .exercitiu-item').forEach(el => el.remove());
-            document.querySelectorAll('#s2-container .exercitiu-item').forEach(el => el.remove());
-            document.querySelectorAll('#s3-container .exercitiu-item').forEach(el => el.remove());
-            for (let i = 0; i < 5; i++) adaugaExercitiuS1();
-            for (let i = 0; i < 3; i++) adaugaExercitiuS2();
-            for (let i = 0; i < 3; i++) adaugaExercitiuS3();
-            document.getElementById('varianta-titlu').value = 'Varianta 1 - Algoritmi';
-            document.getElementById('varianta-an').value = '2025';
-            document.getElementById('varianta-desc').value = 'Test pentru pregătirea examenului de Bacalaureat';
-            document.getElementById('varianta-publica').checked = true;
-            updateToggleStatus();
-            const linkContainer = document.getElementById('link-generat-container');
-            if (linkContainer) linkContainer.style.display = 'none';
-        }
-    </script>
+    // ============================================================
+    // RESET VARIANTA
+    // ============================================================
+    function resetVarianta() {
+        if (!confirm('Sigur dorești să resetezi toate exercițiile?')) return;
+        document.querySelectorAll('#s1-container .exercitiu-item').forEach(el => el.remove());
+        document.querySelectorAll('#s2-container .exercitiu-item').forEach(el => el.remove());
+        document.querySelectorAll('#s3-container .exercitiu-item').forEach(el => el.remove());
+        for (let i = 0; i < 5; i++) adaugaExercitiuS1();
+        for (let i = 0; i < 3; i++) adaugaExercitiuS2();
+        for (let i = 0; i < 3; i++) adaugaExercitiuS3();
+        document.getElementById('varianta-titlu').value = 'Varianta 1 - Algoritmi';
+        document.getElementById('varianta-an').value = '2025';
+        document.getElementById('varianta-desc').value = 'Test pentru pregătirea examenului de Bacalaureat';
+        document.getElementById('varianta-publica').checked = true;
+        updateToggleStatus();
+        const linkContainer = document.getElementById('link-generat-container');
+        if (linkContainer) linkContainer.style.display = 'none';
+        showToast('✅ Varianta a fost resetată!');
+    }
+</script>
 
 </body>
 </html>
