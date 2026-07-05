@@ -1222,6 +1222,37 @@ async def test_exercitii(payload: dict = Depends(verify_token)):
         if "does not exist" in error_msg:
             return {"status": "❌ Tabela nu există", "error": error_msg}
         return {"status": "⚠️ Altă eroare", "error": error_msg}
+    
+@app.get("/api/resurse/check/{file_id}")
+async def check_resource(file_id: int, payload: dict = Depends(verify_token)):
+    """Verifică dacă o resursă există"""
+    db = get_supabase()
+    try:
+        response = db.table("resources").select("id, titlu").eq("id", file_id).execute()
+        if response.data:
+            return {"exists": True, "resource": response.data[0]}
+        return {"exists": False, "message": "Resursa nu a fost găsită"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    
+@app.get("/api/resurse/{file_id}")
+async def get_resource(file_id: int, payload: Optional[dict] = Depends(verify_token_optional)):
+    """Obține detaliile unei resurse specifice"""
+    db = get_supabase()
+    try:
+        response = db.table("resources").select(
+            "id, titlu, descriere, capitol, tip, original_name, file_url, storage_path, dimensiune, uploaded_by, vizualizari, uploaded_at"
+        ).eq("id", file_id).execute()
+        
+        if not response.data:
+            raise HTTPException(status_code=404, detail="Resursa nu a fost găsită")
+        
+        return response.data[0]
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"❌ Eroare la preluarea resursei: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 # ============================================================
 # RUN

@@ -1065,53 +1065,85 @@
         // ȘTERGE RESURSĂ - INSTANTANEU (OPTIMISTIC UPDATE)
         // ============================================================
         async function stergeResursa(id) {
-            if (!confirm('Sigur dorești să ștergi această resursă?')) return;
-            
-            const token = localStorage.getItem('accessToken');
-            if (!token) { 
-                showToast('⚠️ Trebuie să fii autentificat!', 'error');
-                return; 
+    if (!confirm('Sigur dorești să ștergi această resursă?')) return;
+    
+    const token = localStorage.getItem('accessToken');
+    if (!token) { 
+        showToast('⚠️ Trebuie să fii autentificat!', 'error');
+        return; 
+    }
+    
+    // Verifică mai întâi dacă resursa există
+    try {
+        const checkResponse = await fetch(`/api/resurse/check/${id}`, {
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
             }
-            
-            // 1. OPTIMISTIC UPDATE - șterge instantaneu din UI
-            const card = document.querySelector(`.resource-card[data-id="${id}"]`);
-            if (card) {
-                card.classList.add('deleting');
-                card.style.opacity = '0.3';
-            }
-            
-            // Șterge din array-ul local
+        });
+        
+        if (!checkResponse.ok) {
+            showToast('⚠️ Eroare la verificarea resursei!', 'error');
+            return;
+        }
+        
+        const checkData = await checkResponse.json();
+        if (!checkData.exists) {
+            showToast('⚠️ Resursa nu mai există în baza de date!', 'warning');
+            // Elimină din UI
             resurse = resurse.filter(r => r.id !== id);
             afiseazaResurse();
             actualizeazaStatistici();
-            
-            showToast('🗑️ Se șterge resursa...', 'warning');
-            
-            // 2. FACE REQUEST-UL ÎN FUNDAL
-            try {
-                const response = await fetch(`/api/resurse/${id}`, {
-                    method: 'DELETE',
-                    headers: {
-                        'Authorization': `Bearer ${token}`,
-                        'Content-Type': 'application/json'
-                    }
-                });
-                
-                if (response.ok) {
-                    showToast('✅ Resursa a fost ștearsă!');
-                    // Reîncarcă pentru sincronizare
-                    await incarcaResurse();
-                } else {
-                    // Dacă a eșuat, reîncarcă pentru a restabili
-                    showToast('⚠️ Eroare la ștergere, reîncarc...', 'error');
-                    await incarcaResurse();
-                }
-            } catch (error) {
-                console.error('❌ Eroare:', error);
-                showToast('⚠️ Eroare, reîncarc...', 'error');
-                await incarcaResurse();
-            }
+            return;
         }
+    } catch (error) {
+        console.error('❌ Eroare la verificare:', error);
+    }
+    
+    // 1. OPTIMISTIC UPDATE - șterge instantaneu din UI
+    const card = document.querySelector(`.resource-card[data-id="${id}"]`);
+    if (card) {
+        card.classList.add('deleting');
+        card.style.opacity = '0.3';
+    }
+    
+    // Șterge din array-ul local
+    resurse = resurse.filter(r => r.id !== id);
+    afiseazaResurse();
+    actualizeazaStatistici();
+    
+    showToast('🗑️ Se șterge resursa...', 'warning');
+    
+    // 2. FACE REQUEST-UL ÎN FUNDAL
+    try {
+        const response = await fetch(`/api/resurse/${id}`, {
+            method: 'DELETE',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            }
+        });
+        
+        if (response.ok) {
+            showToast('✅ Resursa a fost ștearsă!');
+            // Reîncarcă pentru sincronizare
+            await incarcaResurse();
+        } else if (response.status === 404) {
+            showToast('⚠️ Resursa nu a fost găsită pe server!', 'warning');
+            // Deja am șters-o din UI, doar sincronizăm
+            await incarcaResurse();
+        } else {
+            // Dacă a eșuat, reîncarcă pentru a restabili
+            const errorData = await response.json().catch(() => ({}));
+            showToast(`⚠️ Eroare: ${errorData.detail || 'Eroare la ștergere'}`, 'error');
+            await incarcaResurse();
+        }
+    } catch (error) {
+        console.error('❌ Eroare:', error);
+        showToast('⚠️ Eroare la ștergere, reîncarc...', 'error');
+        await incarcaResurse();
+    }
+}
 
         // ============================================================
         // PREVIEW
