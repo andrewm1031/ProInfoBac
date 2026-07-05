@@ -820,6 +820,9 @@
             <div class="card-title">
                 <i class="fas fa-list"></i> Resurse disponibile
                 <span style="font-size:0.8rem; font-weight:400; color:var(--text-secondary); margin-left:0.5rem;" id="resurse-count">(0 resurse)</span>
+                <button class="btn btn-outline btn-sm" onclick="incarcaResurse()" style="margin-left:auto;">
+                    <i class="fas fa-sync-alt"></i> Reîmprospătează
+                </button>
             </div>
             <div id="loading-resurse" class="loading-spinner" style="display:none;">
                 <i class="fas fa-spinner fa-spin"></i>
@@ -977,14 +980,18 @@
         }
 
         // ============================================================
-        // ÎNCARCĂ RESURSELE - FĂRĂ CACHE
+        // ÎNCARCĂ RESURSELE - DIRECT DIN SERVER
         // ============================================================
         async function incarcaResurse() {
             if (isLoading) return;
             isLoading = true;
             
             const token = localStorage.getItem('accessToken');
-            document.getElementById('loading-resurse').style.display = 'block';
+            const loadingEl = document.getElementById('loading-resurse');
+            const grid = document.getElementById('resource-grid');
+            
+            loadingEl.style.display = 'block';
+            grid.innerHTML = '';
             
             try {
                 const headers = {};
@@ -1004,6 +1011,8 @@
                 
                 clearTimeout(timeoutId);
                 
+                console.log('📡 Status response:', response.status);
+                
                 if (response.ok) {
                     const data = await response.json();
                     console.log('📥 Date primite de la server:', data);
@@ -1020,20 +1029,23 @@
                         resurse = [];
                     }
                     
-                    console.log('✅ Resurse încărcate din server:', resurse.length);
+                    console.log('✅ Resurse încărcate:', resurse.length);
                 } else {
                     console.warn('⚠️ Server a returnat status:', response.status);
                     resurse = [];
+                    showToast('⚠️ Eroare la încărcare: ' + response.status, 'error');
                 }
             } catch (error) {
                 console.error('❌ Eroare la încărcare:', error);
                 if (error.name === 'AbortError') {
                     showToast('⏱️ Timeout la încărcare', 'warning');
+                } else {
+                    showToast('⚠️ Eroare de conexiune: ' + error.message, 'error');
                 }
                 resurse = [];
             }
             
-            document.getElementById('loading-resurse').style.display = 'none';
+            loadingEl.style.display = 'none';
             afiseazaResurse();
             actualizeazaStatistici();
             isLoading = false;
@@ -1113,22 +1125,6 @@
                 return; 
             }
             
-            // Arată loading pe buton
-            const cards = document.querySelectorAll('.resource-card');
-            let targetBtn = null;
-            cards.forEach(card => {
-                if (card.dataset.id == id) {
-                    const btns = card.querySelectorAll('.btn');
-                    btns.forEach(btn => {
-                        if (btn.textContent.includes('Șterge') || btn.innerHTML.includes('trash')) {
-                            targetBtn = btn;
-                            btn.disabled = true;
-                            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-                        }
-                    });
-                }
-            });
-            
             try {
                 const controller = new AbortController();
                 const timeoutId = setTimeout(() => controller.abort(), 10000);
@@ -1146,24 +1142,15 @@
                 
                 if (response.ok) {
                     showToast('✅ Resursa a fost ștearsă!');
-                    
-                    // Reîncarcă imediat de pe server
+                    // Reîncarcă instantaneu
                     await incarcaResurse();
-                    
                 } else {
                     const data = await response.json().catch(() => ({}));
                     showToast('⚠️ ' + (data.detail || 'Eroare la ștergere'), 'error');
-                    // Reîncarcă pentru a restabili starea
-                    await incarcaResurse();
                 }
             } catch (error) {
                 console.error('❌ Eroare la ștergere:', error);
-                if (error.name === 'AbortError') {
-                    showToast('⏱️ Timeout - încearcă din nou', 'warning');
-                } else {
-                    showToast('⚠️ Eroare de conexiune: ' + error.message, 'error');
-                }
-                await incarcaResurse();
+                showToast('⚠️ Eroare de conexiune: ' + error.message, 'error');
             }
         }
 
