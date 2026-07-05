@@ -931,53 +931,61 @@
         // ============================================================
         // AUTENTIFICARE
         // ============================================================
-        async function verificaAutentificare() {
-            const token = localStorage.getItem('accessToken');
-            
-            if (!token) {
-                rolUtilizator = localStorage.getItem('rolUtilizator') || 'guest';
-                return true;
-            }
-            
-            try {
-                const response = await fetch('/api/user', {
-                    headers: getAuthHeaders()
-                });
-                
-                if (response.ok) {
-                    const data = await response.json();
-                    rolUtilizator = data.role || 'student';
-                    localStorage.setItem('rolUtilizator', rolUtilizator);
-                } else {
-                    rolUtilizator = localStorage.getItem('rolUtilizator') || 'student';
-                }
-            } catch (error) {
-                console.error('Eroare autentificare:', error);
-                rolUtilizator = localStorage.getItem('rolUtilizator') || 'guest';
-            }
-            return true;
+       async function verificaAutentificare() {
+    const token = localStorage.getItem('accessToken');
+    
+    if (!token) {
+        rolUtilizator = localStorage.getItem('rolUtilizator') || 'guest';
+        return true;
+    }
+    
+    try {
+        const response = await fetch('/api/user', {
+            headers: getAuthHeaders()
+        });
+        
+        if (response.ok) {
+            const data = await response.json();
+            rolUtilizator = data.role || 'student';
+            localStorage.setItem('rolUtilizator', rolUtilizator);
+        } else {
+            // Token invalid - șterge tot
+            localStorage.removeItem('accessToken');
+            localStorage.removeItem('rolUtilizator');
+            rolUtilizator = 'guest';
         }
+    } catch (error) {
+        console.error('Eroare autentificare:', error);
+        rolUtilizator = localStorage.getItem('rolUtilizator') || 'guest';
+    }
+    return true;
+}
 
         // ============================================================
         // UI
         // ============================================================
         function actualizeazaUI() {
-            const badge = document.getElementById('role-badge');
-            const text = document.getElementById('role-text');
-            const uploadSection = document.getElementById('upload-section');
-            
-            if (rolUtilizator === 'teacher') {
-                badge.className = 'role-badge teacher';
-                badge.querySelector('i').className = 'fas fa-chalkboard-teacher';
-                text.textContent = 'Profesor';
-                uploadSection.style.display = 'block';
-            } else {
-                badge.className = 'role-badge student';
-                badge.querySelector('i').className = 'fas fa-user-graduate';
-                text.textContent = 'Elev';
-                uploadSection.style.display = 'none';
-            }
-        }
+    const badge = document.getElementById('role-badge');
+    const text = document.getElementById('role-text');
+    const uploadSection = document.getElementById('upload-section');
+    
+    if (rolUtilizator === 'teacher') {
+        badge.className = 'role-badge teacher';
+        badge.querySelector('i').className = 'fas fa-chalkboard-teacher';
+        text.textContent = 'Profesor';
+        uploadSection.style.display = 'block';
+    } else if (rolUtilizator === 'guest') {
+        badge.className = 'role-badge';
+        badge.querySelector('i').className = 'fas fa-user';
+        text.textContent = 'Vizitator';
+        uploadSection.style.display = 'none';
+    } else {
+        badge.className = 'role-badge student';
+        badge.querySelector('i').className = 'fas fa-user-graduate';
+        text.textContent = 'Elev';
+        uploadSection.style.display = 'none';
+    }
+}
 
         // ============================================================
         // ÎNCARCĂ RESURSELE - VERSIUNE NORMALĂ
