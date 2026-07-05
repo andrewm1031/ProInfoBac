@@ -900,6 +900,18 @@ def get_user(payload: dict = Depends(verify_token)):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+# Adaugă acest endpoint după @app.get("/api/user")
+@app.get("/api/me")
+async def get_current_user(payload: dict = Depends(verify_token)):
+    """Obține informațiile utilizatorului curent din token"""
+    return {
+        "id": payload.get("sub"),
+        "email": payload.get("email"),
+        "role": payload.get("role", "student"),
+        "username": payload.get("email", "").split('@')[0]
+    }
+
+
 @app.post("/register")
 async def register_user(user: UserRegister):
     db = get_supabase()
@@ -977,10 +989,10 @@ async def login_user(login: UserLogin):
         
         # Generează token-ul tău JWT
         token = create_access_token({
-            "sub": str(auth_response.user.id),
-            "email": auth_response.user.email,
-            "role": role
-        })
+        "sub": str(auth_response.user.id),
+        "email": auth_response.user.email,
+        "role": role  # ← acest câmp
+    })
         
         return {
             "status": "success",

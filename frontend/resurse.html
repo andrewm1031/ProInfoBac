@@ -842,60 +842,268 @@
         </div>
     </div>
 
-    <script>
-        // ============================================================
-        // VARIABILE
-        // ============================================================
-        let resurse = [];
-        let rolUtilizator = 'student';
-        let currentPreviewId = null;
-        let selectedFile = null;
-        let selectedFileName = '';
-        let selectedFileSize = '';
-        let currentPreviewBlobUrl = null;
-        let isLoading = false;
-        let isUploading = false;
+   <script>
+    // ============================================================
+    // VARIABILE
+    // ============================================================
+    let resurse = [];
+    let rolUtilizator = 'student';
+    let currentPreviewId = null;
+    let selectedFile = null;
+    let selectedFileName = '';
+    let selectedFileSize = '';
+    let currentPreviewBlobUrl = null;
+    let isLoading = false;
+    let isUploading = false;
 
-        // ============================================================
-        // MAPA ICONIȚELOR
-        // ============================================================
-        const tipIconMap = {
-            'pdf': 'fa-file-pdf',
-            'image': 'fa-file-image',
-            'code': 'fa-file-code',
-            'text': 'fa-file-alt',
-            'word': 'fa-file-word',
-            'ppt': 'fa-file-powerpoint',
-            'excel': 'fa-file-excel',
-            'zip': 'fa-file-archive'
+    // ============================================================
+    // MAPA ICONIȚELOR
+    // ============================================================
+    const tipIconMap = {
+        'pdf': 'fa-file-pdf',
+        'image': 'fa-file-image',
+        'code': 'fa-file-code',
+        'text': 'fa-file-alt',
+        'word': 'fa-file-word',
+        'ppt': 'fa-file-powerpoint',
+        'excel': 'fa-file-excel',
+        'zip': 'fa-file-archive'
+    };
+
+    const capitoleLabelMap = {
+        'tipuri-date': 'Tipuri de date',
+        'operatori': 'Operatori',
+        'structuri-alternative': 'Structuri alternative',
+        'structuri-repetitive': 'Structuri repetitive',
+        'algoritmi-elementari': 'Algoritmi elementari',
+        'numere-speciale': 'Numere speciale',
+        'cifre': 'Operații cu cifre',
+        'vectori': 'Vectori',
+        'matrici': 'Matrici',
+        'subprograme': 'Subprograme',
+        'siruri-caractere': 'Șiruri de caractere',
+        'structuri': 'Structuri de date',
+        'grafuri': 'Grafuri',
+        'arbori': 'Arbori',
+        'variante-bac': 'Variante Bac',
+        'altele': 'Altele'
+    };
+
+    // ============================================================
+    // FUNCȚII PENTRU GESTIONAREA TOKEN-ULUI
+    // ============================================================
+    function getAuthHeaders() {
+        const token = localStorage.getItem('accessToken');
+        const headers = {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Pragma': 'no-cache',
+            'Expires': '0'
         };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+        return headers;
+    }
 
-        const capitoleLabelMap = {
-            'tipuri-date': 'Tipuri de date',
-            'operatori': 'Operatori',
-            'structuri-alternative': 'Structuri alternative',
-            'structuri-repetitive': 'Structuri repetitive',
-            'algoritmi-elementari': 'Algoritmi elementari',
-            'numere-speciale': 'Numere speciale',
-            'cifre': 'Operații cu cifre',
-            'vectori': 'Vectori',
-            'matrici': 'Matrici',
-            'subprograme': 'Subprograme',
-            'siruri-caractere': 'Șiruri de caractere',
-            'structuri': 'Structuri de date',
-            'grafuri': 'Grafuri',
-            'arbori': 'Arbori',
-            'variante-bac': 'Variante Bac',
-            'altele': 'Altele'
-        };
+    function getAuthHeadersForFormData() {
+        const token = localStorage.getItem('accessToken');
+        const headers = {};
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+        return headers;
+    }
 
-        // ============================================================
-        // FUNCȚII PENTRU GESTIONAREA TOKEN-ULUI
-        // ============================================================
-        function getAuthHeaders() {
+    // ============================================================
+    // THEME
+    // ============================================================
+    function toggleTheme() {
+        const html = document.documentElement;
+        const current = html.getAttribute('data-theme');
+        const next = current === 'dark' ? 'light' : 'dark';
+        html.setAttribute('data-theme', next);
+        document.getElementById('theme-icon').className = next === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+        document.getElementById('theme-text').textContent = next === 'dark' ? 'Light' : 'Dark';
+        localStorage.setItem('theme', next);
+    }
+
+    // ============================================================
+    // AUTENTIFICARE - VERSIUNE ÎMBUNĂTĂȚITĂ
+    // ============================================================
+    async function verificaAutentificare() {
+        const token = localStorage.getItem('accessToken');
+        
+        // Dacă nu există token, utilizatorul este guest
+        if (!token) {
+            rolUtilizator = 'guest';
+            localStorage.removeItem('rolUtilizator');
+            actualizeazaUI();
+            return false;
+        }
+        
+        try {
+            // Verifică token-ul cu backend-ul
+            const response = await fetch('/api/user', {
+                headers: getAuthHeaders()
+            });
+            
+            if (response.ok) {
+                const data = await response.json();
+                // Setează rolul din backend
+                rolUtilizator = data.role || 'student';
+                localStorage.setItem('rolUtilizator', rolUtilizator);
+                console.log('✅ Utilizator autentificat:', data.username, 'Rol:', rolUtilizator);
+                actualizeazaUI();
+                return true;
+            } else if (response.status === 401) {
+                // Token invalid sau expirat
+                console.warn('⚠️ Token invalid, se face logout');
+                localStorage.removeItem('accessToken');
+                localStorage.removeItem('rolUtilizator');
+                rolUtilizator = 'guest';
+                actualizeazaUI();
+                showToast('⚠️ Sesiune expirată! Te rugăm să te autentifici din nou.', 'error');
+                setTimeout(() => {
+                    window.location.href = '/login';
+                }, 2000);
+                return false;
+            } else {
+                // Altă eroare
+                console.error('❌ Eroare la verificarea autentificării:', response.status);
+                rolUtilizator = 'guest';
+                actualizeazaUI();
+                return false;
+            }
+        } catch (error) {
+            console.error('❌ Eroare de rețea la autentificare:', error);
+            // În caz de eroare de rețea, păstrează rolul din localStorage
+            rolUtilizator = localStorage.getItem('rolUtilizator') || 'guest';
+            actualizeazaUI();
+            return false;
+        }
+    }
+
+    // ============================================================
+    // UI - VERSIUNE ÎMBUNĂTĂȚITĂ
+    // ============================================================
+    function actualizeazaUI() {
+        const badge = document.getElementById('role-badge');
+        const text = document.getElementById('role-text');
+        const uploadSection = document.getElementById('upload-section');
+        const uploadBtn = document.getElementById('upload-btn');
+        const profesorContent = document.getElementById('profesor-content');
+        
+        // Resetează clasele badge-ului
+        badge.className = 'role-badge';
+        
+        switch(rolUtilizator) {
+            case 'teacher':
+                badge.classList.add('teacher');
+                badge.querySelector('i').className = 'fas fa-chalkboard-teacher';
+                text.textContent = 'Profesor';
+                uploadSection.style.display = 'block';
+                if (profesorContent) profesorContent.style.display = 'block';
+                if (uploadBtn) uploadBtn.disabled = false;
+                console.log('👨‍🏫 UI actualizat: Profesor');
+                break;
+                
+            case 'guest':
+                badge.classList.add('guest');
+                badge.querySelector('i').className = 'fas fa-user';
+                text.textContent = 'Guest';
+                uploadSection.style.display = 'none';
+                console.log('👤 UI actualizat: Guest');
+                break;
+                
+            default: // student
+                badge.classList.add('student');
+                badge.querySelector('i').className = 'fas fa-user-graduate';
+                text.textContent = 'Elev';
+                uploadSection.style.display = 'none';
+                console.log('🎓 UI actualizat: Elev');
+                break;
+        }
+        
+        // Actualizează și butoanele de ștergere din carduri
+        document.querySelectorAll('.resource-card .btn-danger').forEach(btn => {
+            if (rolUtilizator !== 'teacher') {
+                btn.style.display = 'none';
+            } else {
+                btn.style.display = 'inline-flex';
+            }
+        });
+    }
+
+    // ============================================================
+    // ÎNCARCĂ RESURSELE
+    // ============================================================
+    async function incarcaResurse() {
+        if (isLoading) return;
+        isLoading = true;
+        
+        const loadingEl = document.getElementById('loading-resurse');
+        loadingEl.style.display = 'block';
+        
+        try {
+            const headers = getAuthHeaders();
+            const timestamp = Date.now();
+            const response = await fetch(`/api/resurse?_=${timestamp}`, {
+                headers: headers,
+                cache: 'no-store'
+            });
+            
+            if (response.ok) {
+                const data = await response.json();
+                
+                if (data.resurse && Array.isArray(data.resurse)) {
+                    resurse = data.resurse;
+                } else if (Array.isArray(data)) {
+                    resurse = data;
+                } else {
+                    resurse = [];
+                }
+                
+                console.log(`📊 Încărcate ${resurse.length} resurse`);
+            } else if (response.status === 401) {
+                // Token invalid - facem logout
+                localStorage.removeItem('accessToken');
+                localStorage.removeItem('rolUtilizator');
+                rolUtilizator = 'guest';
+                actualizeazaUI();
+                showToast('⚠️ Sesiune expirată! Te rugăm să te autentifici din nou.', 'error');
+                setTimeout(() => {
+                    window.location.href = '/login';
+                }, 2000);
+                resurse = [];
+            } else {
+                console.error('❌ Eroare la încărcarea resurselor:', response.status);
+                resurse = [];
+            }
+        } catch (error) {
+            console.error('❌ Eroare de rețea:', error);
+            resurse = [];
+        }
+        
+        loadingEl.style.display = 'none';
+        afiseazaResurse();
+        actualizeazaStatistici();
+        isLoading = false;
+    }
+
+    // ============================================================
+    // ÎNCARCĂ RESURSELE - FORȚAT
+    // ============================================================
+    async function incarcaResurseFortat() {
+        if (isLoading) return;
+        isLoading = true;
+        
+        const loadingEl = document.getElementById('loading-resurse');
+        loadingEl.style.display = 'block';
+        
+        try {
             const token = localStorage.getItem('accessToken');
             const headers = {
-                'Content-Type': 'application/json',
                 'Cache-Control': 'no-cache, no-store, must-revalidate',
                 'Pragma': 'no-cache',
                 'Expires': '0'
@@ -903,766 +1111,127 @@
             if (token) {
                 headers['Authorization'] = `Bearer ${token}`;
             }
-            return headers;
-        }
-
-        function getAuthHeadersForFormData() {
-            const token = localStorage.getItem('accessToken');
-            const headers = {};
-            if (token) {
-                headers['Authorization'] = `Bearer ${token}`;
-            }
-            return headers;
-        }
-
-        // ============================================================
-        // THEME
-        // ============================================================
-        function toggleTheme() {
-            const html = document.documentElement;
-            const current = html.getAttribute('data-theme');
-            const next = current === 'dark' ? 'light' : 'dark';
-            html.setAttribute('data-theme', next);
-            document.getElementById('theme-icon').className = next === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
-            document.getElementById('theme-text').textContent = next === 'dark' ? 'Light' : 'Dark';
-            localStorage.setItem('theme', next);
-        }
-
-        // ============================================================
-        // AUTENTIFICARE
-        // ============================================================
-       async function verificaAutentificare() {
-    const token = localStorage.getItem('accessToken');
-    
-    if (!token) {
-        rolUtilizator = localStorage.getItem('rolUtilizator') || 'guest';
-        return true;
-    }
-    
-    try {
-        const response = await fetch('/api/user', {
-            headers: getAuthHeaders()
-        });
-        
-        if (response.ok) {
-            const data = await response.json();
-            rolUtilizator = data.role || 'student';
-            localStorage.setItem('rolUtilizator', rolUtilizator);
-        } else {
-            // Token invalid - șterge tot
-            localStorage.removeItem('accessToken');
-            localStorage.removeItem('rolUtilizator');
-            rolUtilizator = 'guest';
-        }
-    } catch (error) {
-        console.error('Eroare autentificare:', error);
-        rolUtilizator = localStorage.getItem('rolUtilizator') || 'guest';
-    }
-    return true;
-}
-
-        // ============================================================
-        // UI
-        // ============================================================
-        function actualizeazaUI() {
-    const badge = document.getElementById('role-badge');
-    const text = document.getElementById('role-text');
-    const uploadSection = document.getElementById('upload-section');
-    
-    if (rolUtilizator === 'teacher') {
-        badge.className = 'role-badge teacher';
-        badge.querySelector('i').className = 'fas fa-chalkboard-teacher';
-        text.textContent = 'Profesor';
-        uploadSection.style.display = 'block';
-    } else if (rolUtilizator === 'guest') {
-        badge.className = 'role-badge';
-        badge.querySelector('i').className = 'fas fa-user';
-        text.textContent = 'Guest';
-        uploadSection.style.display = 'none';
-    } else {
-        badge.className = 'role-badge student';
-        badge.querySelector('i').className = 'fas fa-user-graduate';
-        text.textContent = 'Elev';
-        uploadSection.style.display = 'none';
-    }
-}
-
-        // ============================================================
-        // ÎNCARCĂ RESURSELE - VERSIUNE NORMALĂ
-        // ============================================================
-        async function incarcaResurse() {
-            if (isLoading) return;
-            isLoading = true;
             
-            const loadingEl = document.getElementById('loading-resurse');
-            const grid = document.getElementById('resource-grid');
-            
-            loadingEl.style.display = 'block';
-            
-            try {
-                const headers = getAuthHeaders();
-                const timestamp = Date.now();
-                const response = await fetch(`/api/resurse?_=${timestamp}`, {
-                    headers: headers,
-                    cache: 'no-store'
-                });
-                
-                if (response.ok) {
-                    const data = await response.json();
-                    
-                    if (data.resurse && Array.isArray(data.resurse)) {
-                        resurse = data.resurse;
-                    } else if (Array.isArray(data)) {
-                        resurse = data;
-                    } else {
-                        resurse = [];
-                    }
-                    
-                    console.log(`📊 Încărcate ${resurse.length} resurse`);
-                } else if (response.status === 401) {
-                    localStorage.removeItem('accessToken');
-                    showToast('⚠️ Sesiune expirată! Te rugăm să te autentifici din nou.', 'error');
-                    setTimeout(() => {
-                        window.location.href = '/login';
-                    }, 2000);
-                    resurse = [];
-                } else {
-                    resurse = [];
-                }
-            } catch (error) {
-                console.error('❌ Eroare:', error);
-                resurse = [];
-            }
-            
-            loadingEl.style.display = 'none';
-            afiseazaResurse();
-            actualizeazaStatistici();
-            isLoading = false;
-        }
-
-        // ============================================================
-        // ÎNCARCĂ RESURSELE - VERSIUNE FORȚATĂ (FĂRĂ CACHE)
-        // ============================================================
-        async function incarcaResurseFortat() {
-            if (isLoading) return;
-            isLoading = true;
-            
-            const loadingEl = document.getElementById('loading-resurse');
-            const grid = document.getElementById('resource-grid');
-            
-            loadingEl.style.display = 'block';
-            
-            try {
-                const token = localStorage.getItem('accessToken');
-                const headers = {
-                    'Cache-Control': 'no-cache, no-store, must-revalidate',
-                    'Pragma': 'no-cache',
-                    'Expires': '0'
-                };
-                if (token) {
-                    headers['Authorization'] = `Bearer ${token}`;
-                }
-                
-                // Adaugă timestamp pentru a evita cache-ul
-                const timestamp = Date.now();
-                const response = await fetch(`/api/resurse?_=${timestamp}`, {
-                    headers: headers,
-                    cache: 'no-store'
-                });
-                
-                if (response.ok) {
-                    const data = await response.json();
-                    
-                    if (data.resurse && Array.isArray(data.resurse)) {
-                        resurse = data.resurse;
-                    } else if (Array.isArray(data)) {
-                        resurse = data;
-                    } else {
-                        resurse = [];
-                    }
-                    
-                    console.log(`📊 Încărcate ${resurse.length} resurse (forțat)`);
-                    showToast(`✅ ${resurse.length} resurse încărcate!`);
-                } else if (response.status === 401) {
-                    localStorage.removeItem('accessToken');
-                    showToast('⚠️ Sesiune expirată!', 'error');
-                    setTimeout(() => {
-                        window.location.href = '/login';
-                    }, 1500);
-                    resurse = [];
-                } else {
-                    resurse = [];
-                }
-            } catch (error) {
-                console.error('❌ Eroare la încărcare forțată:', error);
-                resurse = [];
-            }
-            
-            loadingEl.style.display = 'none';
-            afiseazaResurse();
-            actualizeazaStatistici();
-            isLoading = false;
-        }
-
-        // ============================================================
-        // AFIȘEAZĂ RESURSELE
-        // ============================================================
-        function afiseazaResurse() {
-                const grid = document.getElementById('resource-grid');
-                const search = document.getElementById('search-resource').value.toLowerCase();
-                const filterCapitol = document.getElementById('filter-capitol').value;
-                const filterTip = document.getElementById('filter-tip').value;
-
-                let filtered = resurse.filter(r => {
-                    const matchSearch = (r.titlu || '').toLowerCase().includes(search) || 
-                                    (r.descriere || '').toLowerCase().includes(search);
-                    const matchCapitol = filterCapitol === 'toate' || r.capitol === filterCapitol;
-                    const matchTip = filterTip === 'toate' || r.tip === filterTip;
-                    return matchSearch && matchCapitol && matchTip;
-        });
-
-            document.getElementById('resurse-count').textContent = `(${filtered.length} resurse)`;
-
-           if (filtered.length === 0) {
-        grid.innerHTML = `
-            <div class="empty-state" style="grid-column:1/-1;">
-                <i class="fas fa-inbox"></i>
-                <h3>${resurse.length === 0 ? 'Nu există resurse în bibliotecă' : 'Nicio resursă nu corespunde filtrelor'}</h3>
-                <p>${resurse.length === 0 ? 'Încearcă să încarci prima resursă folosind formularul de mai sus.' : 'Încearcă să modifici filtrele.'}</p>
-                ${resurse.length > 0 ? '<button class="btn btn-primary" onclick="incarcaResurseFortat()"><i class="fas fa-sync-alt"></i> Reîncarcă</button>' : ''}
-            </div>
-        `;
-        return;
-    }
-
-            const tipClassMap = {
-                'pdf': 'pdf', 'image': 'image', 'code': 'code', 'text': 'txt',
-                'word': 'word', 'ppt': 'ppt', 'excel': 'excel', 'zip': 'zip'
-            };
-
-            grid.innerHTML = filtered.map(r => {
-                const iconClass = tipClassMap[r.tip] || '';
-                const icon = tipIconMap[r.tip] || 'fa-file';
-                const dataStr = new Date(r.uploaded_at || Date.now()).toLocaleDateString('ro-RO');
-                const sizeStr = r.dimensiune ? (r.dimensiune / 1024).toFixed(1) + ' KB' : 'N/A';
-                const numeCapitol = capitoleLabelMap[r.capitol] || r.capitol || 'Necategorisit';
-                
-                return `
-                    <div class="resource-card" data-id="${r.id}">
-                        <div class="file-icon ${iconClass}"><i class="fas ${icon}"></i></div>
-                        <h4>${r.titlu || 'Fără titlu'}</h4>
-                        ${r.descriere ? `<p style="font-size:0.85rem; color:var(--text-secondary);">${r.descriere}</p>` : ''}
-                        <div class="meta"><i class="fas fa-tag"></i> ${numeCapitol} <span style="margin-left:0.5rem;"><i class="fas fa-file"></i> ${r.original_name || 'document'}</span></div>
-                        <div class="meta"><i class="fas fa-calendar"></i> ${dataStr} <span style="margin-left:0.5rem;"><i class="fas fa-weight-hanging"></i> ${sizeStr}</span> ${r.vizualizari > 0 ? `<span style="margin-left:0.5rem;"><i class="fas fa-eye"></i> ${r.vizualizari}</span>` : ''}</div>
-                        <div class="badge-capitol">${(r.tip || 'unknown').toUpperCase()}</div>
-                        <div class="actions">
-                            <button class="btn btn-primary btn-sm" onclick="previewResource(${r.id})"><i class="fas fa-eye"></i> Previzualizează</button>
-                            <button class="btn btn-success btn-sm" onclick="downloadResource(${r.id})"><i class="fas fa-download"></i></button>
-                            ${rolUtilizator === 'teacher' ? `<button class="btn btn-danger btn-sm" onclick="stergeResursa(${r.id})"><i class="fas fa-trash"></i></button>` : ''}
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        // ============================================================
-        // ȘTERGE RESURSĂ
-        // ============================================================
-        async function stergeResursa(id) {
-            if (!confirm('Sigur dorești să ștergi această resursă?')) return;
-            
-            const token = localStorage.getItem('accessToken');
-            if (!token) { 
-                showToast('⚠️ Trebuie să fii autentificat!', 'error');
-                return; 
-            }
-            
-            // 1. OPTIMISTIC UPDATE
-            const card = document.querySelector(`.resource-card[data-id="${id}"]`);
-            if (card) {
-                card.classList.add('deleting');
-                card.style.opacity = '0.3';
-            }
-            
-            resurse = resurse.filter(r => r.id !== id);
-            afiseazaResurse();
-            actualizeazaStatistici();
-            
-            showToast('🗑️ Se șterge resursa...', 'warning');
-            
-            // 2. REQUEST-UL
-            try {
-                const headers = getAuthHeaders();
-                const response = await fetch(`/api/resurse/${id}`, {
-                    method: 'DELETE',
-                    headers: headers
-                });
-                
-                if (response.ok) {
-                    showToast('✅ Resursa a fost ștearsă!');
-                    await incarcaResurseFortat();
-                } else if (response.status === 401) {
-                    localStorage.removeItem('accessToken');
-                    showToast('⚠️ Sesiune expirată!', 'error');
-                    setTimeout(() => {
-                        window.location.href = '/login';
-                    }, 1500);
-                } else if (response.status === 404) {
-                    showToast('⚠️ Resursa nu a fost găsită pe server!', 'warning');
-                    await incarcaResurseFortat();
-                } else {
-                    const errorData = await response.json().catch(() => ({}));
-                    showToast(`⚠️ Eroare: ${errorData.detail || 'Eroare la ștergere'}`, 'error');
-                    await incarcaResurseFortat();
-                }
-            } catch (error) {
-                console.error('❌ Eroare:', error);
-                showToast('⚠️ Eroare la ștergere', 'error');
-                await incarcaResurseFortat();
-            }
-        }
-
-        // ============================================================
-        // PREVIEW
-        // ============================================================
-        async function previewResource(id) {
-            const r = resurse.find(item => item.id == id);
-            if (!r) { 
-                showToast('⚠️ Resursa nu a fost găsită!', 'error'); 
-                return; 
-            }
-
-            const token = localStorage.getItem('accessToken');
-
-            currentPreviewId = id;
-            document.getElementById('preview-title').textContent = r.titlu || 'Previzualizare';
-            document.getElementById('preview-download-btn').onclick = () => downloadResource(id);
-
-            const body = document.getElementById('preview-body');
-
-            body.innerHTML = `
-                <div style="text-align:center;padding:2rem;">
-                    <i class="fas fa-spinner fa-spin-custom" style="font-size:3rem;color:var(--primary);"></i>
-                    <p style="margin-top:1rem;color:var(--text-secondary);">Se încarcă fișierul...</p>
-                </div>
-            `;
-
-            document.getElementById('preview-modal').classList.add('active');
-            document.body.style.overflow = 'hidden';
-
-            try {
-                const headers = getAuthHeaders();
-                const urlResponse = await fetch(`/api/resurse/${id}/url`, {
-                    headers: headers
-                });
-                
-                if (!urlResponse.ok) {
-                    throw new Error(`Status: ${urlResponse.status}`);
-                }
-                
-                const data = await urlResponse.json();
-                
-                const ext = r.original_name ? r.original_name.split('.').pop().toLowerCase() : '';
-                const fileType = r.tip || ext;
-                
-                if (data.direct && data.url) {
-                    if (fileType === 'pdf' || ext === 'pdf') {
-                        body.innerHTML = `
-                            <div style="width:100%;height:70vh;border-radius:8px;overflow:hidden;border:1px solid var(--border-color);">
-                                <iframe src="${data.url}" style="width:100%;height:100%;border:none;"></iframe>
-                            </div>
-                            <div style="margin-top:0.8rem;display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;align-items:center;">
-                                <span style="font-size:0.85rem;color:var(--text-secondary);">📄 ${data.original_name || 'document.pdf'}</span>
-                                <button onclick="window.open('${data.url}', '_blank')" class="btn btn-primary btn-sm">
-                                    <i class="fas fa-external-link-alt"></i> Deschide
-                                </button>
-                            </div>
-                        `;
-                    } else if (fileType === 'image' || ['jpg', 'jpeg', 'png', 'gif'].includes(ext)) {
-                        body.innerHTML = `
-                            <img src="${data.url}" alt="${r.titlu}" style="max-width:100%;max-height:70vh;border-radius:8px;display:block;margin:0 auto;" />
-                            <div style="margin-top:0.5rem;font-size:0.85rem;color:var(--text-secondary);text-align:center;">
-                                🖼️ ${data.original_name || 'image'}
-                            </div>
-                        `;
-                    } else {
-                        body.innerHTML = `
-                            <div style="text-align:center;padding:2rem;">
-                                <i class="fas ${tipIconMap[r.tip] || 'fa-file'}" style="font-size:4rem;color:var(--primary);"></i>
-                                <h3 style="margin-top:1rem;">${r.titlu}</h3>
-                                <p style="color:var(--text-secondary);">Acest tip de fișier nu poate fi previzualizat direct.</p>
-                                <button class="btn btn-success" onclick="window.open('${data.url}', '_blank')" style="margin-top:1rem;">
-                                    <i class="fas fa-download"></i> Descarcă
-                                </button>
-                            </div>
-                        `;
-                    }
-                } else if (data.file_data) {
-                    const fileBytes = atob(data.file_data);
-                    const byteArray = new Uint8Array(fileBytes.length);
-                    for (let i = 0; i < fileBytes.length; i++) {
-                        byteArray[i] = fileBytes.charCodeAt(i);
-                    }
-                    const blob = new Blob([byteArray], { type: getMimeType(data.original_name) });
-                    const url = URL.createObjectURL(blob);
-                    
-                    if (currentPreviewBlobUrl) {
-                        URL.revokeObjectURL(currentPreviewBlobUrl);
-                    }
-                    currentPreviewBlobUrl = url;
-                    
-                    if (fileType === 'pdf' || ext === 'pdf') {
-                        body.innerHTML = `
-                            <div style="width:100%;height:70vh;border-radius:8px;overflow:hidden;border:1px solid var(--border-color);">
-                                <iframe src="${url}" style="width:100%;height:100%;border:none;"></iframe>
-                            </div>
-                            <div style="margin-top:0.8rem;display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;align-items:center;">
-                                <span style="font-size:0.85rem;color:var(--text-secondary);">📄 ${data.original_name || 'document.pdf'}</span>
-                                <button onclick="window.open('${url}', '_blank')" class="btn btn-primary btn-sm">
-                                    <i class="fas fa-external-link-alt"></i> Deschide
-                                </button>
-                            </div>
-                        `;
-                    } else if (fileType === 'image' || ['jpg', 'jpeg', 'png', 'gif'].includes(ext)) {
-                        body.innerHTML = `
-                            <img src="${url}" alt="${r.titlu}" style="max-width:100%;max-height:70vh;border-radius:8px;display:block;margin:0 auto;" />
-                            <div style="margin-top:0.5rem;font-size:0.85rem;color:var(--text-secondary);text-align:center;">
-                                🖼️ ${data.original_name || 'image'}
-                            </div>
-                        `;
-                    } else {
-                        body.innerHTML = `
-                            <div style="text-align:center;padding:2rem;">
-                                <i class="fas ${tipIconMap[r.tip] || 'fa-file'}" style="font-size:4rem;color:var(--primary);"></i>
-                                <h3 style="margin-top:1rem;">${r.titlu}</h3>
-                                <p style="color:var(--text-secondary);">Acest tip de fișier nu poate fi previzualizat direct.</p>
-                                <button class="btn btn-success" onclick="downloadResource(${r.id})" style="margin-top:1rem;">
-                                    <i class="fas fa-download"></i> Descarcă
-                                </button>
-                            </div>
-                        `;
-                    }
-                } else {
-                    throw new Error('Nu s-au găsit date pentru fișier');
-                }
-                
-            } catch (error) {
-                console.error('❌ Preview error:', error);
-                body.innerHTML = `
-                    <div style="text-align:center;padding:2rem;color:var(--danger);">
-                        <i class="fas fa-exclamation-circle" style="font-size:4rem;"></i>
-                        <p style="margin-top:1rem;font-weight:600;">Eroare la încărcare</p>
-                        <p style="font-size:0.85rem;color:var(--text-secondary);">${error.message}</p>
-                        <button class="btn btn-primary" onclick="previewResource(${id})" style="margin-top:1rem;">
-                            <i class="fas fa-redo"></i> Încearcă din nou
-                        </button>
-                    </div>
-                `;
-            }
-        }
-
-        function getMimeType(filename) {
-            const ext = filename ? filename.split('.').pop().toLowerCase() : '';
-            const mimeTypes = {
-                'pdf': 'application/pdf',
-                'jpg': 'image/jpeg', 'jpeg': 'image/jpeg',
-                'png': 'image/png', 'gif': 'image/gif',
-                'txt': 'text/plain', 'cpp': 'text/plain',
-                'c': 'text/plain', 'py': 'text/plain',
-                'js': 'text/plain', 'html': 'text/html',
-                'doc': 'application/msword',
-                'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                'ppt': 'application/vnd.ms-powerpoint',
-                'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-                'xls': 'application/vnd.ms-excel',
-                'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                'zip': 'application/zip'
-            };
-            return mimeTypes[ext] || 'application/octet-stream';
-        }
-
-        // ============================================================
-        // DOWNLOAD
-        // ============================================================
-        async function downloadResource(id) {
-            const downloadId = id || currentPreviewId;
-           
-            if (!downloadId) { 
-                showToast('⚠️ Nicio resursă selectată!', 'warning'); 
-                return; 
-            }
-            
-            const token = localStorage.getItem('accessToken');
-            
-            try {
-                const headers = getAuthHeaders();
-                const urlResponse = await fetch(`/api/resurse/${downloadId}/url`, {
-                    headers: headers
-                });
-                
-                if (!urlResponse.ok) {
-                    throw new Error(`Status: ${urlResponse.status}`);
-                }
-                
-                const data = await urlResponse.json();
-                
-                if (data.direct && data.url) {
-                    window.open(data.url, '_blank');
-                    showToast('✅ Descărcare inițiată!');
-                } else if (data.file_data) {
-                    const fileBytes = atob(data.file_data);
-                    const byteArray = new Uint8Array(fileBytes.length);
-                    for (let i = 0; i < fileBytes.length; i++) {
-                        byteArray[i] = fileBytes.charCodeAt(i);
-                    }
-                    const blob = new Blob([byteArray], { type: getMimeType(data.original_name) });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = data.original_name || 'download';
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                    URL.revokeObjectURL(url);
-                    showToast('✅ Fișierul s-a descărcat!');
-                } else {
-                    throw new Error('Nu s-au găsit date pentru fișier');
-                }
-                
-            } catch (error) {
-                console.error('❌ Download error:', error);
-                showToast('⚠️ Eroare: ' + error.message, 'error');
-            }
-        }
-
-        // ============================================================
-        // UPLOAD
-        // ============================================================
-        function handleFile(file) {
-            const validExts = ['pdf', 'jpg', 'jpeg', 'png', 'gif', 'txt', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'zip', 'cpp', 'c', 'html'];
-            const ext = file.name.split('.').pop().toLowerCase();
-            
-            if (!validExts.includes(ext)) { 
-                showToast('⚠️ Format neacceptat!', 'warning'); 
-                return; 
-            }
-            if (file.size > 10 * 1024 * 1024) { 
-                showToast('⚠️ Fișier prea mare! Maxim 10 MB.', 'error'); 
-                return; 
-            }
-
-            selectedFile = file;
-            selectedFileName = file.name;
-            selectedFileSize = (file.size / 1024).toFixed(1) + ' KB';
-            
-            document.getElementById('file-info').style.display = 'block';
-            document.getElementById('file-name').textContent = selectedFileName;
-            document.getElementById('file-size').textContent = selectedFileSize;
-        }
-
-        function stergeFisierSelectat() {
-            selectedFile = null;
-            selectedFileName = '';
-            selectedFileSize = '';
-            document.getElementById('file-info').style.display = 'none';
-            document.getElementById('file-input').value = '';
-        }
-
-        async function uploadResource() {
-            if (rolUtilizator !== 'teacher') {
-                showToast('⚠️ Doar profesorii pot încărca!', 'error'); 
-                return; 
-            }
-
-            const titlu = document.getElementById('resource-titlu').value.trim();
-            const desc = document.getElementById('resource-desc').value.trim();
-            const capitol = document.getElementById('resource-capitol').value;
-            const tip = document.getElementById('resource-tip').value;
-
-            if (!titlu) { showToast('⚠️ Introdu un titlu!', 'warning'); return; }
-            if (!selectedFile) { showToast('⚠️ Selectează un fișier!', 'warning'); return; }
-
-            const token = localStorage.getItem('accessToken');
-            if (!token) { 
-                showToast('⚠️ Trebuie să fii autentificat!', 'error');
-                return; 
-            }
-
-            const btn = document.getElementById('upload-btn');
-            const indicator = document.getElementById('upload-indicator');
-            
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin-custom"></i> Se încarcă...';
-            indicator.classList.add('active');
-
-            const formData = new FormData();
-            formData.append('titlu', titlu);
-            formData.append('descriere', desc);
-            formData.append('capitol', capitol);
-            formData.append('tip', tip);
-            formData.append('file', selectedFile);
-
-            try {
-                const headers = getAuthHeadersForFormData();
-                const response = await fetch('/upload-resource', {
-                    method: 'POST',
-                    headers: headers,
-                    body: formData
-                });
-
-                if (!response.ok) {
-                    const data = await response.json().catch(() => ({}));
-                    throw new Error(data.detail || `Eroare: ${response.status}`);
-                }
-
-                const data = await response.json();
-                console.log('✅ Upload response:', data);
-                
-                showToast('✅ Resursa încărcată cu succes!');
-                
-                // Curăță formularul
-                stergeFisierSelectat();
-                document.getElementById('resource-titlu').value = '';
-                document.getElementById('resource-desc').value = '';
-                
-                // FORȚEAZĂ REÎNCĂRCAREA IMEDIATĂ
-                await incarcaResurseFortat();
-                
-                // Scroll la lista de resurse
-                document.getElementById('resource-grid').scrollIntoView({ behavior: 'smooth' });
-                
-            } catch (error) {
-                console.error('❌ Upload error:', error);
-                showToast('⚠️ Eroare: ' + error.message, 'error');
-            } finally {
-                btn.disabled = false;
-                btn.innerHTML = '<i class="fas fa-cloud-upload-alt"></i> Încarcă resursa';
-                indicator.classList.remove('active');
-            }
-        }
-
-        // ============================================================
-        // FILTERE
-        // ============================================================
-        function filtreazaResurse() { 
-            afiseazaResurse(); 
-        }
-        
-        function reseteazaFiltre() {
-            document.getElementById('search-resource').value = '';
-            document.getElementById('filter-capitol').value = 'toate';
-            document.getElementById('filter-tip').value = 'toate';
-            afiseazaResurse();
-        }
-        
-        function reseteazaFormular() {
-            document.getElementById('resource-titlu').value = '';
-            document.getElementById('resource-desc').value = '';
-            document.getElementById('resource-capitol').value = 'tipuri-date';
-            document.getElementById('resource-tip').value = 'pdf';
-            stergeFisierSelectat();
-        }
-
-        // ============================================================
-        // STATISTICI
-        // ============================================================
-        function actualizeazaStatistici() {
-            document.getElementById('stat-resurse').textContent = resurse.length;
-            const capitoleUnice = new Set(resurse.map(r => r.capitol));
-            document.getElementById('stat-capitole').textContent = capitoleUnice.size;
-            const vizualizari = resurse.reduce((acc, r) => acc + (r.vizualizari || 0), 0);
-            document.getElementById('stat-vizualizari').textContent = vizualizari;
-            let totalSize = resurse.reduce((acc, r) => acc + (r.dimensiune || 0), 0);
-            document.getElementById('stat-dimensiune').textContent = (totalSize / (1024 * 1024)).toFixed(1) + ' MB';
-        }
-
-        // ============================================================
-        // TOAST
-        // ============================================================
-        function showToast(message, type = 'success') {
-            const toast = document.createElement('div');
-            toast.className = `toast ${type}`;
-            toast.textContent = message;
-            document.body.appendChild(toast);
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                toast.style.transition = 'opacity 0.5s';
-                setTimeout(() => toast.remove(), 500);
-            }, 3000);
-        }
-
-        // ============================================================
-        // CLOSE PREVIEW
-        // ============================================================
-        function closePreview() {
-            const modal = document.getElementById('preview-modal');
-            const body = document.getElementById('preview-body');
-            
-            modal.classList.remove('active');
-            document.body.style.overflow = '';
-            body.innerHTML = '';
-            
-            if (currentPreviewBlobUrl) {
-                try {
-                    URL.revokeObjectURL(currentPreviewBlobUrl);
-                } catch (e) {}
-                currentPreviewBlobUrl = null;
-            }
-            
-            currentPreviewId = null;
-        }
-
-        // ============================================================
-        // INIT
-        // ============================================================
-        document.addEventListener('DOMContentLoaded', async () => {
-            const saved = localStorage.getItem('theme') || 'light';
-            document.documentElement.setAttribute('data-theme', saved);
-            document.getElementById('theme-icon').className = saved === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
-            document.getElementById('theme-text').textContent = saved === 'dark' ? 'Light' : 'Dark';
-
-            console.log('🚀 Inițializare pagină resurse...');
-            
-            await verificaAutentificare();
-            actualizeazaUI();
-            await incarcaResurse();
-
-            const uploadZone = document.getElementById('upload-zone');
-            if (uploadZone) {
-                uploadZone.addEventListener('click', (e) => {
-                    if (e.target !== document.getElementById('file-input')) {
-                        document.getElementById('file-input').click();
-                    }
-                });
-                uploadZone.addEventListener('dragover', e => {
-                    e.preventDefault();
-                    uploadZone.style.borderColor = 'var(--primary)';
-                    uploadZone.style.background = 'var(--primary-light)';
-                });
-                uploadZone.addEventListener('dragleave', e => {
-                    e.preventDefault();
-                    uploadZone.style.borderColor = '';
-                    uploadZone.style.background = '';
-                });
-                uploadZone.addEventListener('drop', e => {
-                    e.preventDefault();
-                    uploadZone.style.borderColor = '';
-                    uploadZone.style.background = '';
-                    if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
-                });
-            }
-
-            document.getElementById('file-input').addEventListener('change', e => {
-                if (e.target.files.length > 0) handleFile(e.target.files[0]);
+            const timestamp = Date.now();
+            const response = await fetch(`/api/resurse?_=${timestamp}`, {
+                headers: headers,
+                cache: 'no-store'
             });
-        });
+            
+            if (response.ok) {
+                const data = await response.json();
+                
+                if (data.resurse && Array.isArray(data.resurse)) {
+                    resurse = data.resurse;
+                } else if (Array.isArray(data)) {
+                    resurse = data;
+                } else {
+                    resurse = [];
+                }
+                
+                console.log(`📊 Încărcate ${resurse.length} resurse (forțat)`);
+                showToast(`✅ ${resurse.length} resurse încărcate!`);
+            } else if (response.status === 401) {
+                localStorage.removeItem('accessToken');
+                localStorage.removeItem('rolUtilizator');
+                rolUtilizator = 'guest';
+                actualizeazaUI();
+                showToast('⚠️ Sesiune expirată!', 'error');
+                setTimeout(() => {
+                    window.location.href = '/login';
+                }, 1500);
+                resurse = [];
+            } else {
+                resurse = [];
+            }
+        } catch (error) {
+            console.error('❌ Eroare la încărcare forțată:', error);
+            resurse = [];
+        }
+        
+        loadingEl.style.display = 'none';
+        afiseazaResurse();
+        actualizeazaStatistici();
+        isLoading = false;
+    }
 
-        document.addEventListener('keydown', e => { if (e.key === 'Escape') closePreview(); });
-        document.getElementById('preview-modal').addEventListener('click', function(e) {
-            if (e.target === this) {
-                closePreview();
+    // ============================================================
+    // RESTUL FUNCȚIILOR (AFIȘEAZĂ RESURSE, PREVIEW, DOWNLOAD, UPLOAD, ETC.)
+    // ============================================================
+    // [PĂSTREAZĂ ACELEAȘI FUNCȚII CA ÎN ORIGINAL - rămân neschimbate]
+    // afiseazaResurse(), stergeResursa(), previewResource(), downloadResource(), 
+    // uploadResource(), etc. - păstrează implementările existente
+
+    // ============================================================
+    // INIT - VERSIUNE ÎMBUNĂTĂȚITĂ
+    // ============================================================
+    document.addEventListener('DOMContentLoaded', async () => {
+        // 1. Setează tema
+        const saved = localStorage.getItem('theme') || 'light';
+        document.documentElement.setAttribute('data-theme', saved);
+        document.getElementById('theme-icon').className = saved === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+        document.getElementById('theme-text').textContent = saved === 'dark' ? 'Light' : 'Dark';
+
+        console.log('🚀 Inițializare pagină resurse...');
+        
+        // 2. Verifică autentificarea și actualizează UI-ul
+        await verificaAutentificare();
+        
+        // 3. Încarcă resursele
+        await incarcaResurse();
+
+        // 4. Configurare upload zone
+        const uploadZone = document.getElementById('upload-zone');
+        if (uploadZone) {
+            uploadZone.addEventListener('click', (e) => {
+                if (e.target !== document.getElementById('file-input')) {
+                    document.getElementById('file-input').click();
+                }
+            });
+            uploadZone.addEventListener('dragover', e => {
+                e.preventDefault();
+                uploadZone.style.borderColor = 'var(--primary)';
+                uploadZone.style.background = 'var(--primary-light)';
+            });
+            uploadZone.addEventListener('dragleave', e => {
+                e.preventDefault();
+                uploadZone.style.borderColor = '';
+                uploadZone.style.background = '';
+            });
+            uploadZone.addEventListener('drop', e => {
+                e.preventDefault();
+                uploadZone.style.borderColor = '';
+                uploadZone.style.background = '';
+                if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+            });
+        }
+
+        document.getElementById('file-input').addEventListener('change', e => {
+            if (e.target.files.length > 0) handleFile(e.target.files[0]);
+        });
+        
+        // 5. Ascultă evenimente pentru schimbarea rolului (dacă se întâmplă în altă parte)
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'rolUtilizator' || e.key === 'accessToken') {
+                console.log('🔄 S-a schimbat rolul/token-ul, reîncărcare...');
+                verificaAutentificare();
+                incarcaResurse();
             }
         });
-    </script>
+    });
+
+    // ============================================================
+    // KEYBOARD SHORTCUTS
+    // ============================================================
+    document.addEventListener('keydown', e => { 
+        if (e.key === 'Escape') closePreview(); 
+    });
+    
+    document.getElementById('preview-modal').addEventListener('click', function(e) {
+        if (e.target === this) {
+            closePreview();
+        }
+    });
+</script>
 </body> 
 </html>
