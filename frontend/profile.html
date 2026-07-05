@@ -603,92 +603,135 @@
         // ============================================================
         // FETCH USER - ÎMBUNĂTĂȚIT
         // ============================================================
-        async function fetchUser() {
-            const token = localStorage.getItem('accessToken');
-            
-            if (!token) {
-                return {
-                    name: 'Vizitator',
-                    email: '-',
-                    role: 'guest',
-                    isLoggedIn: false,
-                    createdAt: 'Necunoscută',
-                    username: 'guest',
-                    id: '-'
-                };
+       // ============================================================
+// FETCH USER - ÎMBUNĂTĂȚIT CU FALLBACK PENTRU DATA CREĂRII
+// ============================================================
+async function fetchUser() {
+    const token = localStorage.getItem('accessToken');
+    
+    if (!token) {
+        return {
+            name: 'Vizitator',
+            email: '-',
+            role: 'guest',
+            isLoggedIn: false,
+            createdAt: 'Necunoscută',
+            username: 'guest',
+            id: '-'
+        };
+    }
+
+    try {
+        const response = await fetch('/api/me', {
+            method: 'GET',
+            headers: getAuthHeaders()
+        });
+
+        if (!response.ok) {
+            if (response.status === 401) {
+                localStorage.removeItem('accessToken');
+                localStorage.removeItem('rolUtilizator');
+                localStorage.removeItem('numeUtilizator');
+                setProfileUI(false);
+                actualizeazaBadge('guest', 'Vizitator');
+                showToast('⚠️ Sesiune expirată!', 'error');
+                setTimeout(() => {
+                    window.location.href = '/login';
+                }, 1500);
             }
+            throw new Error('Nu s-a putut încărca utilizatorul');
+        }
 
-            try {
-                // Folosește /api/me în loc de /api/user
-                const response = await fetch('/api/me', {
-                    method: 'GET',
-                    headers: getAuthHeaders()
-                });
-
-                if (!response.ok) {
-                    if (response.status === 401) {
-                        localStorage.removeItem('accessToken');
-                        localStorage.removeItem('rolUtilizator');
-                        localStorage.removeItem('numeUtilizator');
-                        setProfileUI(false);
-                        actualizeazaBadge('guest', 'Vizitator');
-                        showToast('⚠️ Sesiune expirată!', 'error');
-                        setTimeout(() => {
-                            window.location.href = '/login';
-                        }, 1500);
-                    }
-                    throw new Error('Nu s-a putut încărca utilizatorul');
-                }
-
-                const data = await response.json();
-                
-                const email = data.email || '-';
-                const username = data.username || extractUsername(email);
-                const role = data.role || 'student';
-                const userId = data.id || '-';
-                
-                // Salvează în localStorage pentru alte pagini
-                localStorage.setItem('rolUtilizator', role);
-                localStorage.setItem('numeUtilizator', username);
-                if (userId && userId !== '-') {
-                    localStorage.setItem('userId', userId);
-                }
-                
-                // Caută data în mai multe câmpuri posibile
-                let createdAt = 'Necunoscută';
-                if (data.createdAt) createdAt = formatDate(data.createdAt);
-                else if (data.created_at) createdAt = formatDate(data.created_at);
-                else if (data.registeredAt) createdAt = formatDate(data.registeredAt);
-                else if (data.registered_at) createdAt = formatDate(data.registered_at);
-                else if (data.date_joined) createdAt = formatDate(data.date_joined);
-                else if (data.date) createdAt = formatDate(data.date);
-                else if (data.uploaded_at) createdAt = formatDate(data.uploaded_at);
-                
-                return {
-                    name: data.name || data.fullName || data.full_name || username || 'Utilizator',
-                    email: email,
-                    role: role,
-                    isLoggedIn: true,
-                    createdAt: createdAt,
-                    username: username,
-                    id: userId
-                };
-            } catch (error) {
-                console.warn('Profil: fallback guest', error);
-                // Încearcă să folosească datele din localStorage
-                const savedRole = localStorage.getItem('rolUtilizator') || 'guest';
-                const savedName = localStorage.getItem('numeUtilizator') || 'Vizitator';
-                return {
-                    name: savedName,
-                    email: '-',
-                    role: savedRole,
-                    isLoggedIn: savedRole !== 'guest',
-                    createdAt: 'Necunoscută',
-                    username: savedName,
-                    id: '-'
-                };
+        const data = await response.json();
+        
+        const email = data.email || '-';
+        const username = data.username || extractUsername(email);
+        const role = data.role || 'student';
+        const userId = data.id || '-';
+        
+        // Salvează în localStorage pentru alte pagini
+        localStorage.setItem('rolUtilizator', role);
+        localStorage.setItem('numeUtilizator', username);
+        if (userId && userId !== '-') {
+            localStorage.setItem('userId', userId);
+        }
+        
+        // Caută data în mai multe câmpuri posibile
+        let createdAt = 'Necunoscută';
+        
+        // Încearcă să obții data din răspuns
+        if (data.createdAt) {
+            createdAt = formatDate(data.createdAt);
+        } else if (data.created_at) {
+            createdAt = formatDate(data.created_at);
+        } else if (data.registeredAt) {
+            createdAt = formatDate(data.registeredAt);
+        } else if (data.registered_at) {
+            createdAt = formatDate(data.registered_at);
+        } else if (data.date_joined) {
+            createdAt = formatDate(data.date_joined);
+        } else if (data.date) {
+            createdAt = formatDate(data.date);
+        } else if (data.uploaded_at) {
+            createdAt = formatDate(data.uploaded_at);
+        } else {
+            // Dacă nu există dată în răspuns, folosește data din localStorage
+            const savedDate = localStorage.getItem('userCreatedAt');
+            if (savedDate) {
+                createdAt = formatDate(savedDate);
+            } else {
+                // Dacă nu există nici în localStorage, salvează data curentă
+                const now = new Date().toISOString();
+                localStorage.setItem('userCreatedAt', now);
+                createdAt = formatDate(now);
             }
         }
+        
+        // Salvează data în localStorage pentru utilizări viitoare
+        if (createdAt !== 'Necunoscută') {
+            try {
+                // Încearcă să parsezi data pentru a o salva în format standard
+                const dateObj = new Date(createdAt);
+                if (!isNaN(dateObj.getTime())) {
+                    localStorage.setItem('userCreatedAt', dateObj.toISOString());
+                }
+            } catch (e) {
+                // Ignoră erorile de parsare
+            }
+        }
+        
+        return {
+            name: data.name || data.fullName || data.full_name || username || 'Utilizator',
+            email: email,
+            role: role,
+            isLoggedIn: true,
+            createdAt: createdAt,
+            username: username,
+            id: userId
+        };
+    } catch (error) {
+        console.warn('Profil: fallback guest', error);
+        // Încearcă să folosească datele din localStorage
+        const savedRole = localStorage.getItem('rolUtilizator') || 'guest';
+        const savedName = localStorage.getItem('numeUtilizator') || 'Vizitator';
+        const savedDate = localStorage.getItem('userCreatedAt');
+        
+        let createdAt = 'Necunoscută';
+        if (savedDate) {
+            createdAt = formatDate(savedDate);
+        }
+        
+        return {
+            name: savedName,
+            email: '-',
+            role: savedRole,
+            isLoggedIn: savedRole !== 'guest',
+            createdAt: createdAt,
+            username: savedName,
+            id: '-'
+        };
+    }
+}
 
         // ============================================================
         // LOAD PROFILE

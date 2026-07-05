@@ -905,12 +905,40 @@ def get_user(payload: dict = Depends(verify_token)):
 @app.get("/api/me")
 async def get_current_user(payload: dict = Depends(verify_token)):
     """Obține informațiile utilizatorului curent din token"""
-    return {
-        "id": payload.get("sub"),
-        "email": payload.get("email"),
-        "role": payload.get("role", "student"),
-        "username": payload.get("email", "").split('@')[0]
-    }
+    db = get_supabase()
+    try:
+        user_id = payload.get("sub")
+        # Încearcă să obții utilizatorul din baza de date
+        response = db.table("users").select("id, email, role, name, created_at").eq("id", user_id).execute()
+        
+        if response.data:
+            user = response.data[0]
+            return {
+                "id": user.get("id"),
+                "email": user.get("email"),
+                "role": user.get("role", "student"),
+                "username": user.get("name") or user.get("email", "").split('@')[0],
+                "createdAt": user.get("created_at") or datetime.now().isoformat()
+            }
+        else:
+            # Fallback - utilizatorul există doar în token
+            return {
+                "id": user_id,
+                "email": payload.get("email"),
+                "role": payload.get("role", "student"),
+                "username": payload.get("email", "").split('@')[0],
+                "createdAt": datetime.now().isoformat()
+            }
+    except Exception as e:
+        print(f"❌ Eroare la /api/me: {e}")
+        # Fallback în caz de eroare
+        return {
+            "id": payload.get("sub"),
+            "email": payload.get("email"),
+            "role": payload.get("role", "student"),
+            "username": payload.get("email", "").split('@')[0],
+            "createdAt": datetime.now().isoformat()
+        }
 
 
 @app.post("/register")
