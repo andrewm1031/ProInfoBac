@@ -1100,33 +1100,32 @@
         // AFIȘEAZĂ RESURSELE
         // ============================================================
         function afiseazaResurse() {
-            const grid = document.getElementById('resource-grid');
-            const search = document.getElementById('search-resource').value.toLowerCase();
-            const filterCapitol = document.getElementById('filter-capitol').value;
-            const filterTip = document.getElementById('filter-tip').value;
+                const grid = document.getElementById('resource-grid');
+                const search = document.getElementById('search-resource').value.toLowerCase();
+                const filterCapitol = document.getElementById('filter-capitol').value;
+                const filterTip = document.getElementById('filter-tip').value;
 
-            let filtered = resurse.filter(r => {
-                const matchSearch = (r.titlu || '').toLowerCase().includes(search) || 
-                                   (r.descriere || '').toLowerCase().includes(search);
-                const matchCapitol = filterCapitol === 'toate' || r.capitol === filterCapitol;
-                const matchTip = filterTip === 'toate' || r.tip === filterTip;
-                return matchSearch && matchCapitol && matchTip;
-            });
+                let filtered = resurse.filter(r => {
+                    const matchSearch = (r.titlu || '').toLowerCase().includes(search) || 
+                                    (r.descriere || '').toLowerCase().includes(search);
+                    const matchCapitol = filterCapitol === 'toate' || r.capitol === filterCapitol;
+                    const matchTip = filterTip === 'toate' || r.tip === filterTip;
+                    return matchSearch && matchCapitol && matchTip;
+        });
 
             document.getElementById('resurse-count').textContent = `(${filtered.length} resurse)`;
 
-            if (filtered.length === 0) {
-                grid.innerHTML = `
-                    <div class="empty-state" style="grid-column:1/-1;">
-                        <i class="fas fa-inbox"></i>
-                        <h3>${resurse.length === 0 ? 'Nu există resurse în bibliotecă' : 'Nicio resursă nu corespunde filtrelor'}</h3>
-                        <p>${resurse.length === 0 && rolUtilizator === 'teacher' ? 'Încarcă prima resursă folosind formularul de mai sus.' : 'Încearcă să modifici filtrele.'}</p>
-                        ${resurse.length === 0 && rolUtilizator === 'teacher' ? '<button class="btn btn-primary" onclick="document.getElementById(\'upload-section\').scrollIntoView({behavior:\'smooth\'})"><i class="fas fa-upload"></i> Încarcă o resursă</button>' : ''}
-                        ${resurse.length > 0 ? '<button class="btn btn-primary" onclick="incarcaResurseFortat()"><i class="fas fa-sync-alt"></i> Reîncarcă</button>' : ''}
-                    </div>
-                `;
-                return;
-            }
+           if (filtered.length === 0) {
+        grid.innerHTML = `
+            <div class="empty-state" style="grid-column:1/-1;">
+                <i class="fas fa-inbox"></i>
+                <h3>${resurse.length === 0 ? 'Nu există resurse în bibliotecă' : 'Nicio resursă nu corespunde filtrelor'}</h3>
+                <p>${resurse.length === 0 ? 'Încearcă să încarci prima resursă folosind formularul de mai sus.' : 'Încearcă să modifici filtrele.'}</p>
+                ${resurse.length > 0 ? '<button class="btn btn-primary" onclick="incarcaResurseFortat()"><i class="fas fa-sync-alt"></i> Reîncarcă</button>' : ''}
+            </div>
+        `;
+        return;
+    }
 
             const tipClassMap = {
                 'pdf': 'pdf', 'image': 'image', 'code': 'code', 'text': 'txt',
