@@ -931,40 +931,50 @@ def login_user(login: UserLogin):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/register")
-def register_user(user: UserRegister):
-    db = get_supabase()
+async def register_user(user: UserRegister):
     if user.role not in ["student", "teacher"]:
         raise HTTPException(status_code=400, detail="Rolul trebuie sa fie 'student' sau 'teacher'!")
+    
     try:
-        existing = db.table("users").select("id").eq("email", user.email).execute()
-        if existing.data:
-            raise HTTPException(status_code=400, detail="Acest email este deja înregistrat!")
-        
-        response = db.table("users").insert({
-            "email": user.email, 
-            "password_hash": user.password,
-            "role": user.role, 
-            "created_at": datetime.now().isoformat(),
-            "name": user.email.split('@')[0]
-        }).execute()
-        
-        if response.data:
-            u = response.data[0]
-            return {
-                "status": "success", 
-                "message": "Cont creat cu succes!",
-                "user": {
-                    "email": u.get("email"), 
-                    "role": u.get("role"), 
-                    "id": u.get("id"),
-                    "createdAt": u.get("created_at") or u.get("createdAt") or datetime.now().isoformat()
+        # Înregistrare în Supabase Auth
+        auth_response = supabase.auth.sign_up({
+            "email": user.email,
+            "password": user.password,
+            "options": {
+                "data": {
+                    "role": user.role,
+                    "name": user.email.split('@')[0]
                 }
             }
-        raise HTTPException(status_code=500, detail="Eroare la salvarea utilizatorului!")
-    except HTTPException:
-        raise
+        })
+        
+        if not auth_response.user:
+            raise HTTPException(status_code=400, detail="Eroare la înregistrare!")
+        
+        # Salvează și în tabela users pentru date suplimentare
+        try:
+            db.table("users").insert({
+                "id": auth_response.user.id,
+                "email": user.email,
+                "role": user.role,
+                "name": user.email.split('@')[0],
+                "created_at": datetime.now().isoformat()
+            }).execute()
+        except Exception as e:
+            print(f"⚠️ Eroare la salvarea în users: {e}")
+        
+        return {
+            "status": "success", 
+            "message": "Cont creat cu succes!",
+            "user": {
+                "id": auth_response.user.id,
+                "email": user.email,
+                "role": user.role
+            }
+        }
+        
     except Exception as e:
-        print(f"❌ Eroare la înregistrare: {e}")
+        print(f"❌ Eroare: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/request-password-reset")
@@ -1116,12 +1126,53 @@ def serve_root():
         return FileResponse(file_path)
     return {"message": "Frontend not found"}
 
-@app.get("/login")
-def serve_login():
-    file_path = BASE_DIR / "frontend" / "index.html"
-    if file_path.exists():
-        return FileResponse(file_path)
-    return {"message": "Frontend not found"}
+@app.post("/login")
+async def login_user(login: UserLogin):
+    try:
+        # Autentificare prin Supabase Auth
+        auth_response = supabase.auth.sign_in_with_password({
+            "email": login.email,
+            "password": login.password
+        })
+        
+        if not auth_response.user:
+            raise HTTPException(status_code=401, detail="Email sau parola incorecte!")
+        
+        # Obține rolul din metadata sau din tabela users
+        user_metadata = auth_response.user.user_metadata or {}
+        role = user_metadata.get("role", "student")
+        
+        # Dacă nu găsești rolul în metadata, caută în tabela users
+        if not role:
+            try:
+                user_data = db.table("users").select("role").eq("id", auth_response.user.id).execute()
+                if user_data.data:
+                    role = user_data.data[0].get("role", "student")
+            except:
+                pass
+        
+        # Generează token-ul tău JWT
+        token = create_access_token({
+            "sub": str(auth_response.user.id),
+            "email": auth_response.user.email,
+            "role": role
+        })
+        
+        return {
+            "status": "success",
+            "message": "Autentificare reușită!",
+            "access_token": token,
+            "token_type": "bearer",
+            "user": {
+                "id": auth_response.user.id,
+                "email": auth_response.user.email,
+                "role": role
+            }
+        }
+        
+    except Exception as e:
+        print(f"❌ Eroare la login: {e}")
+        raise HTTPException(status_code=401, detail="Email sau parola incorecte!")
 
 @app.get("/signup")
 def serve_signup():
@@ -1244,6 +1295,44 @@ async def test_exercitii(payload: dict = Depends(verify_token)):
             return {"status": "❌ Tabela nu există", "error": error_msg}
         return {"status": "⚠️ Altă eroare", "error": error_msg}
 
+@app.post("/admin/migrate-users")
+async def migrate_users_to_auth(payload: dict = Depends(verify_token)):
+    # Doar admin/teacher pot face asta
+    if payload.get("role") != "teacher":
+        raise HTTPException(status_code=403, detail="Nu ai permisiunea!")
+    
+    db = get_supabase()
+    try:
+        # Ia toți utilizatorii din tabela users
+        users = db.table("users").select("*").execute()
+        
+        migrated = 0
+        for user in users.data:
+            try:
+                # Încearcă să îi creeze în Auth
+                auth_response = supabase.auth.admin.create_user({
+                    "email": user["email"],
+                    "password": user["password_hash"],
+                    "email_confirm": True,
+                    "user_metadata": {
+                        "role": user.get("role", "student"),
+                        "name": user.get("name", user["email"].split('@')[0])
+                    }
+                })
+                migrated += 1
+                print(f"✅ Migrat: {user['email']}")
+            except Exception as e:
+                print(f"⚠️ Eroare la migrare {user['email']}: {e}")
+        
+        return {
+            "status": "success", 
+            "message": f"Migrați {migrated} utilizatori",
+            "migrated": migrated
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    
 # ============================================================
 # RUN
 # ============================================================
