@@ -1060,30 +1060,10 @@ async def request_password_reset(data: PasswordResetRequest):
         response = supabase.auth.reset_password_for_email(
             data.email,
             options={
-                "redirect_to": "https://proinfobac.onrender.com/reset-password"  # URL-ul paginii tale de resetare
+                "redirect_to": "https://proinfobac.onrender.com/reset-password"
             }
         )
         
-        # Supabase trimite automat email-ul
-        return {
-            "status": "success",
-            "message": "Dacă există un cont asociat acestui email, vei primi un link de resetare."
-        }
-    except Exception as e:
-        print(f"❌ Eroare la resetare parolă: {e}")
-        # Nu dezvălui dacă email-ul există sau nu pentru securitate
-        return {
-            "status": "success",
-            "message": "Dacă există un cont asociat acestui email, vei primi un link de resetare."
-        }@app.post("/request-password-reset")
-async def request_password_reset(data: PasswordResetRequest):
-    try:
-        response = supabase.auth.reset_password_for_email(
-            data.email,
-            options={
-                "redirect_to": "https://proinfobac.onrender.com/reset-password"  # URL-ul corect
-            }
-        )
         return {
             "status": "success",
             "message": "Dacă există un cont asociat acestui email, vei primi un link de resetare."
@@ -1103,44 +1083,47 @@ async def request_password_reset(data: PasswordResetRequest):
 async def reset_password(data: ResetPasswordData):
     """Confirmă resetarea parolei folosind Supabase Auth"""
     try:
-        # Token-ul primit de la Supabase este un JWT valid
-        # Folosește metoda update_user din Supabase
-        response = supabase.auth.update_user(
-            {
-                "password": data.new_password
-            },
-            headers={
-                "Authorization": f"Bearer {data.token}"
-            }
+        # IMPORTANT: Folosește supabase.auth.api.update_user() în loc de supabase.auth.update_user()
+        # sau folosește metoda corectă pentru versiunea ta de supabase-py
+        
+        # Metoda 1: Folosește admin API (dacă ai service role key)
+        # Pentru asta ai nevoie de SUPABASE_SERVICE_KEY în .env
+        
+        # Metoda 2: Folosește metoda update_user cu token-ul
+        # Token-ul primit de la Supabase în URL este un JWT valid
+        
+        # Încearcă să actualizezi parola folosind token-ul
+        response = supabase.auth.api.update_user(
+            data.token,
+            {"password": data.new_password}
         )
         
-        if response.user:
+        if response and response.get('user'):
             return {
                 "status": "success",
-                "message": "Parola a fost resetată cu succes!"
+                "message": "Parola a fost resetată cu succes! Te poți autentifica acum."
             }
         else:
             raise HTTPException(status_code=400, detail="Token invalid sau expirat.")
             
     except Exception as e:
         print(f"❌ Eroare la confirmare resetare: {e}")
-        error_msg = str(e)
-        if "expired" in error_msg.lower():
+        error_msg = str(e).lower()
+        
+        if "expired" in error_msg:
             raise HTTPException(status_code=400, detail="Tokenul a expirat. Cere o nouă resetare.")
-        elif "invalid" in error_msg.lower():
+        elif "invalid" in error_msg:
             raise HTTPException(status_code=400, detail="Token invalid.")
         else:
-            raise HTTPException(status_code=400, detail=f"Eroare la resetare: {error_msg}")
+            raise HTTPException(status_code=400, detail=f"Eroare la resetare: {str(e)}")
     
 @app.get("/api/verify-reset-token")
 async def verify_reset_token(token: str):
     """Verifică dacă token-ul de resetare este valid"""
     try:
-        # Încearcă să decodifici token-ul pentru a verifica dacă este valid
         import jwt as jwt_lib
         
         # Token-ul de la Supabase este un JWT
-        # Nu verificăm semnătura, doar structura
         decoded = jwt_lib.decode(token, options={"verify_signature": False})
         
         # Verifică dacă token-ul este pentru resetare parolă
