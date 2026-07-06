@@ -1079,6 +1079,8 @@ async def verify_reset_token(token: str):
         # Token-ul de la Supabase este un JWT
         decoded = jwt_lib.decode(token, options={"verify_signature": False})
         
+        print(f"🔍 Token decodat: {decoded}")  # Debug
+        
         # Verifică dacă token-ul este pentru resetare parolă
         if decoded.get("type") == "recovery" or decoded.get("aud") == "supabase":
             return {"valid": True}
