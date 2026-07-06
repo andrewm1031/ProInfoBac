@@ -1060,7 +1060,7 @@ async def request_password_reset(data: PasswordResetRequest):
         response = supabase.auth.reset_password_for_email(
             data.email,
             options={
-                "redirect_to": "https://proinfobac.ro/reset-password"  # URL-ul paginii tale de resetare
+                "redirect_to": "https://proinfobac.onrender.com/reset-password"  # URL-ul paginii tale de resetare
             }
         )
         
@@ -1072,6 +1072,24 @@ async def request_password_reset(data: PasswordResetRequest):
     except Exception as e:
         print(f"❌ Eroare la resetare parolă: {e}")
         # Nu dezvălui dacă email-ul există sau nu pentru securitate
+        return {
+            "status": "success",
+            "message": "Dacă există un cont asociat acestui email, vei primi un link de resetare."
+        }@app.post("/request-password-reset")
+async def request_password_reset(data: PasswordResetRequest):
+    try:
+        response = supabase.auth.reset_password_for_email(
+            data.email,
+            options={
+                "redirect_to": "https://proinfobac.onrender.com/reset-password"  # URL-ul corect
+            }
+        )
+        return {
+            "status": "success",
+            "message": "Dacă există un cont asociat acestui email, vei primi un link de resetare."
+        }
+    except Exception as e:
+        print(f"❌ Eroare la resetare parolă: {e}")
         return {
             "status": "success",
             "message": "Dacă există un cont asociat acestui email, vei primi un link de resetare."
