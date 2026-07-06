@@ -82,6 +82,47 @@ def create_access_token(data: dict):
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
+RESET_TOKEN_EXPIRE_MINUTES = 60
+
+def create_reset_token(data: dict):
+    to_encode = data.copy()
+    expire = datetime.utcnow() + timedelta(minutes=RESET_TOKEN_EXPIRE_MINUTES)
+    to_encode.update({"exp": expire, "scope": "reset_password"})
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
+def verify_reset_token(token: str):
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        if payload.get("scope") != "reset_password":
+            raise HTTPException(status_code=400, detail="Token invalid pentru resetare.")
+        return payload
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=400, detail="Tokenul de resetare a expirat.")
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=400, detail="Token invalid sau corupt.")
+
+def send_password_reset_email(email: str, reset_url: str):
+    smtp_host = os.getenv("SMTP_HOST")
+    smtp_port = int(os.getenv("SMTP_PORT", "587"))
+    smtp_user = os.getenv("SMTP_USER")
+    smtp_password = os.getenv("SMTP_PASSWORD")
+    from_email = os.getenv("EMAIL_FROM", smtp_user)
+
+    if not smtp_host or not smtp_user or not smtp_password:
+        print(f"⚠️ SMTP neconfigurat. Link resetare: {reset_url}")
+        raise HTTPException(status_code=500, detail="SMTP nu este configurat.")
+
+    message = EmailMessage()
+    message["Subject"] = "Resetare parolă ProInfoBAC"
+    message["From"] = from_email
+    message["To"] = email
+    message.set_content(f"Accesează acest link pentru a-ți reseta parola:\n\n{reset_url}\n\nDacă nu ai cerut această resetare, ignoră acest email.")
+
+    with smtplib.SMTP(smtp_host, smtp_port) as server:
+        server.starttls()
+        server.login(smtp_user, smtp_password)
+        server.send_message(message)
+
 def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
     if not credentials or not credentials.credentials:
         raise HTTPException(status_code=401, detail="Token lipsă")
@@ -859,6 +900,8 @@ def get_user(payload: dict = Depends(verify_token)):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+# Adaugă acest endpoint după @app.get("/api/user")
+# Adaugă în backend după @app.get("/api/user")
 @app.get("/api/me")
 async def get_current_user(payload: dict = Depends(verify_token)):
     """Obține informațiile utilizatorului curent din token"""
@@ -887,7 +930,7 @@ async def get_current_user(payload: dict = Depends(verify_token)):
                 "email": user.get("email"),
                 "role": user.get("role", "student"),
                 "username": user.get("name") or user.get("email", "").split('@')[0],
-                "createdAt": created_at
+                "createdAt": created_at  # ← Acesta este câmpul corect
             }
         else:
             # Fallback - utilizatorul există doar în token
@@ -925,7 +968,7 @@ async def register_user(user: UserRegister):
                     "role": user.role,
                     "name": user.email.split('@')[0]
                 },
-                "redirect_to": "https://proinfobac.onrender.com/login?confirmed=true"
+                "redirect_to": "https://proinfobac.ro/login?confirmed=true"
             }
         })
         
@@ -940,7 +983,7 @@ async def register_user(user: UserRegister):
                 "email": user.email,
                 "role": user.role,
                 "name": user.email.split('@')[0],
-                "created_at": current_time
+                "created_at": current_time  # ← Salvează data corect
             }).execute()
             print(f"✅ Utilizator salvat în users cu created_at: {current_time}")
         except Exception as e:
@@ -988,10 +1031,10 @@ async def login_user(login: UserLogin):
         
         # Generează token-ul tău JWT
         token = create_access_token({
-            "sub": str(auth_response.user.id),
-            "email": auth_response.user.email,
-            "role": role
-        })
+        "sub": str(auth_response.user.id),
+        "email": auth_response.user.email,
+        "role": role  # ← acest câmp
+    })
         
         return {
             "status": "success",
@@ -1009,15 +1052,11 @@ async def login_user(login: UserLogin):
         print(f"❌ Eroare la login: {e}")
         raise HTTPException(status_code=401, detail="Email sau parola incorecte!")
 
-# ============================================================
-# RESET PASSWORD - FOLOSEȘTE SUPABASE AUTH
-# ============================================================
-
 @app.post("/request-password-reset")
 async def request_password_reset(data: PasswordResetRequest):
     """Trimite email de resetare parolă folosind Supabase Auth"""
     try:
-        # Folosește metoda nativă a Supabase pentru resetare parolă
+        # Folosește URL-ul exact ca în Site URL
         response = supabase.auth.reset_password_for_email(
             data.email,
             options={
@@ -1032,7 +1071,7 @@ async def request_password_reset(data: PasswordResetRequest):
             "message": "Dacă există un cont asociat acestui email, vei primi un link de resetare."
         }
     except Exception as e:
-        print(f"❌ Eroare la resetare parolă: {e}")
+        print(f"❌ Eroare la resetare: {e}")
         import traceback
         traceback.print_exc()
         return {
@@ -1040,11 +1079,23 @@ async def request_password_reset(data: PasswordResetRequest):
             "message": "Dacă există un cont asociat acestui email, vei primi un link de resetare."
         }
 
+# ============================================================
+# RESET PASSWORD - FOLOSEȘTE SUPABASE AUTH
+# ============================================================
 
 @app.post("/reset-password")
 async def reset_password(data: ResetPasswordData):
     """Confirmă resetarea parolei folosind Supabase Auth"""
     try:
+        # IMPORTANT: Folosește supabase.auth.api.update_user() în loc de supabase.auth.update_user()
+        # sau folosește metoda corectă pentru versiunea ta de supabase-py
+        
+        # Metoda 1: Folosește admin API (dacă ai service role key)
+        # Pentru asta ai nevoie de SUPABASE_SERVICE_KEY în .env
+        
+        # Metoda 2: Folosește metoda update_user cu token-ul
+        # Token-ul primit de la Supabase în URL este un JWT valid
+        
         # Încearcă să actualizezi parola folosind token-ul
         response = supabase.auth.api.update_user(
             data.token,
@@ -1078,8 +1129,6 @@ async def verify_reset_token(token: str):
         
         # Token-ul de la Supabase este un JWT
         decoded = jwt_lib.decode(token, options={"verify_signature": False})
-        
-        print(f"🔍 Token decodat: {decoded}")  # Debug
         
         # Verifică dacă token-ul este pentru resetare parolă
         if decoded.get("type") == "recovery" or decoded.get("aud") == "supabase":
