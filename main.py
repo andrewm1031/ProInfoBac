@@ -1060,7 +1060,7 @@ async def request_password_reset(data: PasswordResetRequest):
         response = supabase.auth.reset_password_for_email(
             data.email,
             options={
-                "redirect_to": "https://proinfobac.ro/reset-password"  # URL-ul tău de resetare
+                "redirect_to": "https://proinfobac.ro/reset-password"  # URL-ul paginii tale de resetare
             }
         )
         
@@ -1077,12 +1077,16 @@ async def request_password_reset(data: PasswordResetRequest):
             "message": "Dacă există un cont asociat acestui email, vei primi un link de resetare."
         }
 
+# ============================================================
+# RESET PASSWORD - FOLOSEȘTE SUPABASE AUTH
+# ============================================================
+
 @app.post("/reset-password")
 async def reset_password(data: ResetPasswordData):
-    """Confirmă resetarea parolei cu token-ul primit"""
+    """Confirmă resetarea parolei folosind Supabase Auth"""
     try:
-        # Folosește metoda nativă a Supabase pentru confirmare resetare
         # Token-ul primit de la Supabase este un JWT valid
+        # Folosește metoda update_user din Supabase
         response = supabase.auth.update_user(
             {
                 "password": data.new_password
@@ -1102,7 +1106,13 @@ async def reset_password(data: ResetPasswordData):
             
     except Exception as e:
         print(f"❌ Eroare la confirmare resetare: {e}")
-        raise HTTPException(status_code=400, detail="Token invalid sau expirat.")
+        error_msg = str(e)
+        if "expired" in error_msg.lower():
+            raise HTTPException(status_code=400, detail="Tokenul a expirat. Cere o nouă resetare.")
+        elif "invalid" in error_msg.lower():
+            raise HTTPException(status_code=400, detail="Token invalid.")
+        else:
+            raise HTTPException(status_code=400, detail=f"Eroare la resetare: {error_msg}")
     
 @app.get("/api/verify-reset-token")
 async def verify_reset_token(token: str):
