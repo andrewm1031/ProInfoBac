@@ -1054,9 +1054,20 @@ async def login_user(login: UserLogin):
 
 @app.post("/request-password-reset")
 async def request_password_reset(data: PasswordResetRequest):
-    """Trimite email de resetare parolă folosind Supabase Auth"""
+    """Trimite email de resetare parolă"""
     try:
-        # Folosește metoda nativă a Supabase pentru resetare parolă
+        # Verifică dacă email-ul există în baza de date
+        db = get_supabase()
+        user = db.table("users").select("email").eq("email", data.email).execute()
+        
+        if not user.data:
+            # Nu dezvălui dacă email-ul nu există
+            return {
+                "status": "success",
+                "message": "Dacă există un cont asociat, vei primi un link de resetare."
+            }
+        
+        # Trimite email-ul de resetare
         response = supabase.auth.reset_password_for_email(
             data.email,
             options={
@@ -1064,12 +1075,19 @@ async def request_password_reset(data: PasswordResetRequest):
             }
         )
         
+        print(f"✅ Resetare trimisă pentru: {data.email}")
+        
         return {
             "status": "success",
             "message": "Dacă există un cont asociat acestui email, vei primi un link de resetare."
         }
     except Exception as e:
-        print(f"❌ Eroare la resetare parolă: {e}")
+        print(f"❌ Eroare la resetare: {e}")
+        # Afișează eroarea completă pentru debugging
+        import traceback
+        traceback.print_exc()
+        
+        # Nu dezvălui eroarea exactă utilizatorului
         return {
             "status": "success",
             "message": "Dacă există un cont asociat acestui email, vei primi un link de resetare."
