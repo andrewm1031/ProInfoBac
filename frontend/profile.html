@@ -606,6 +606,9 @@
        // ============================================================
 // FETCH USER - ÎMBUNĂTĂȚIT CU FALLBACK PENTRU DATA CREĂRII
 // ============================================================
+// ============================================================
+// FETCH USER - ÎMBUNĂTĂȚIT
+// ============================================================
 async function fetchUser() {
     const token = localStorage.getItem('accessToken');
     
@@ -644,6 +647,8 @@ async function fetchUser() {
 
         const data = await response.json();
         
+        console.log('📊 Date utilizator primite:', data); // Debug
+        
         const email = data.email || '-';
         const username = data.username || extractUsername(email);
         const role = data.role || 'student';
@@ -656,24 +661,23 @@ async function fetchUser() {
             localStorage.setItem('userId', userId);
         }
         
-        // Caută data în mai multe câmpuri posibile
+        // Procesează data creării - PRIORITATE pentru câmpul createdAt din răspuns
         let createdAt = 'Necunoscută';
         
-        // Încearcă să obții data din răspuns
+        // Verifică multiple câmpuri posibile pentru data creării
         if (data.createdAt) {
             createdAt = formatDate(data.createdAt);
+            // Salvează în localStorage pentru utilizări viitoare
+            localStorage.setItem('userCreatedAt', data.createdAt);
         } else if (data.created_at) {
             createdAt = formatDate(data.created_at);
+            localStorage.setItem('userCreatedAt', data.created_at);
         } else if (data.registeredAt) {
             createdAt = formatDate(data.registeredAt);
+            localStorage.setItem('userCreatedAt', data.registeredAt);
         } else if (data.registered_at) {
             createdAt = formatDate(data.registered_at);
-        } else if (data.date_joined) {
-            createdAt = formatDate(data.date_joined);
-        } else if (data.date) {
-            createdAt = formatDate(data.date);
-        } else if (data.uploaded_at) {
-            createdAt = formatDate(data.uploaded_at);
+            localStorage.setItem('userCreatedAt', data.registered_at);
         } else {
             // Dacă nu există dată în răspuns, folosește data din localStorage
             const savedDate = localStorage.getItem('userCreatedAt');
@@ -687,18 +691,7 @@ async function fetchUser() {
             }
         }
         
-        // Salvează data în localStorage pentru utilizări viitoare
-        if (createdAt !== 'Necunoscută') {
-            try {
-                // Încearcă să parsezi data pentru a o salva în format standard
-                const dateObj = new Date(createdAt);
-                if (!isNaN(dateObj.getTime())) {
-                    localStorage.setItem('userCreatedAt', dateObj.toISOString());
-                }
-            } catch (e) {
-                // Ignoră erorile de parsare
-            }
-        }
+        console.log('📅 Data creării:', createdAt); // Debug
         
         return {
             name: data.name || data.fullName || data.full_name || username || 'Utilizator',

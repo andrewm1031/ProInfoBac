@@ -888,7 +888,7 @@ def get_user(payload: dict = Depends(verify_token)):
                 "email": user.get("email"), 
                 "role": user.get("role"),
                 "name": user.get("name") or user.get("email").split('@')[0],
-                "createdAt": user.get("created_at") or user.get("createdAt") or datetime.now().isoformat()
+                "createdAt": user.get("created_at") or datetime.now().isoformat()
             }
         return {
             "id": user_id, 
@@ -914,22 +914,23 @@ async def get_current_user(payload: dict = Depends(verify_token)):
         
         if response.data:
             user = response.data[0]
-            # Dacă created_at este null, folosește data curentă
+            # Obține created_at din baza de date
             created_at = user.get("created_at")
+            
+            # Dacă created_at este None, folosește data curentă și actualizează
             if not created_at:
                 created_at = datetime.now().isoformat()
-                # Actualizează în baza de date
                 try:
                     db.table("users").update({"created_at": created_at}).eq("id", user_id).execute()
-                except:
-                    pass
+                except Exception as e:
+                    print(f"⚠️ Eroare la actualizarea created_at: {e}")
             
             return {
                 "id": user.get("id"),
                 "email": user.get("email"),
                 "role": user.get("role", "student"),
                 "username": user.get("name") or user.get("email", "").split('@')[0],
-                "createdAt": created_at
+                "createdAt": created_at  # ← Acesta este câmpul corect
             }
         else:
             # Fallback - utilizatorul există doar în token
@@ -949,7 +950,6 @@ async def get_current_user(payload: dict = Depends(verify_token)):
             "username": payload.get("email", "").split('@')[0],
             "createdAt": datetime.now().isoformat()
         }
-
 
 
 @app.post("/register")
