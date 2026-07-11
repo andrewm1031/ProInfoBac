@@ -1025,7 +1025,41 @@ async def request_password_reset(data: PasswordResetRequest):
         return {
             "status": "success",
             "message": "Dacă există un cont asociat acestui email, vei primi un link de resetare."
-        }
+        }@app.post("/request-password-reset")
+async def request_password_reset(data: PasswordResetRequest, request: Request):
+    """Trimite email cu link de resetare a parolei"""
+    db = get_supabase()
+    try:
+        # Verifică dacă utilizatorul există
+        response = db.table("users").select("id, email").eq("email", data.email).execute()
+        if not response.data:
+            # Nu dezvălui dacă email-ul există sau nu (securitate)
+            return {"status": "success", "message": "Dacă există contul, vei primi un email cu instrucțiuni."}
+        
+        user = response.data[0]
+        
+        # Generează token JWT pentru resetare
+        token = create_reset_token({
+            "sub": str(user["id"]), 
+            "email": user["email"]
+        })
+        
+        # Construiește link-ul de resetare
+        reset_url = f"https://proinfobac.onrender.com/reset-password?token={quote_plus(token)}"
+        
+        # Trimite email-ul
+        try:
+            send_password_reset_email(user["email"], reset_url)
+            return {"status": "success", "message": "Dacă există contul, vei primi un email cu instrucțiuni."}
+        except HTTPException as email_error:
+            print(f"⚠️ Eroare SMTP: {email_error.detail}")
+            print(f"🔗 Link resetare: {reset_url}")
+            # Returnează succes oricum pentru securitate
+            return {"status": "success", "message": "Dacă există contul, vei primi un email cu instrucțiuni."}
+            
+    except Exception as e:
+        print(f"❌ Eroare la request password reset: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/reset-password")
 async def reset_password(data: ResetPasswordData):
@@ -1053,10 +1087,39 @@ async def reset_password(data: ResetPasswordData):
         elif "invalid" in error_msg:
             raise HTTPException(status_code=400, detail="Token invalid.")
         else:
-            raise HTTPException(status_code=400, detail=f"Eroare la resetare: {str(e)}")
+            raise HTTPException(status_code=400, detail=f"Eroare la resetare: {str(e)}")@app.post("/reset-password")
+async def reset_password(data: ResetPasswordData):
+    """Resetează parola utilizatorului folosind token-ul JWT"""
+    db = get_supabase()
+    try:
+        # Verifică token-ul
+        payload = verify_reset_token(data.token)
+        
+        # Verifică dacă utilizatorul există
+        user_id = payload.get("sub")
+        response = db.table("users").select("id").eq("id", user_id).execute()
+        if not response.data:
+            raise HTTPException(status_code=404, detail="Utilizatorul nu a fost găsit.")
+        
+        # Actualizează parola în tabela users
+        updated = db.table("users").update({
+            "password_hash": data.new_password
+        }).eq("id", user_id).execute()
+        
+        if updated.data:
+            return {"status": "success", "message": "Parola a fost resetată cu succes."}
+        else:
+            raise HTTPException(status_code=500, detail="Nu am putut actualiza parola.")
+            
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"❌ Eroare la reset password: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 @app.get("/api/verify-reset-token")
-async def verify_reset_token(token: str = Query(...)):
+async def verify_reset_token_endpoint(token: str = Query(...)):
     """Verifică dacă token-ul de resetare este valid"""
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
@@ -1383,6 +1446,66 @@ async def test_exercitii(payload: dict = Depends(verify_token)):
             return {"status": "❌ Tabela nu există", "error": error_msg}
         return {"status": "⚠️ Altă eroare", "error": error_msg}
 
+def send_password_reset_email(email: str, reset_url: str):
+    """Trimite email-ul de resetare a parolei"""
+    smtp_host = os.getenv("SMTP_HOST")
+    smtp_port = int(os.getenv("SMTP_PORT", "587"))
+    smtp_user = os.getenv("SMTP_USER")
+    smtp_password = os.getenv("SMTP_PASSWORD")
+    from_email = os.getenv("EMAIL_FROM", smtp_user)
+
+    if not smtp_host or not smtp_user or not smtp_password:
+        print(f"⚠️ SMTP neconfigurat. Link resetare: {reset_url}")
+        raise HTTPException(status_code=500, detail="SMTP nu este configurat.")
+
+    message = EmailMessage()
+    message["Subject"] = "Resetare parolă - ProInfoBAC"
+    message["From"] = from_email
+    message["To"] = email
+    
+    # Conținut HTML pentru email
+    html_content = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <style>
+            body {{ font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; }}
+            .header {{ background: #4361ee; color: white; padding: 20px; text-align: center; }}
+            .content {{ padding: 30px; background: #f8f9fa; }}
+            .button {{ display: inline-block; background: #4361ee; color: white; padding: 12px 24px; 
+                       text-decoration: none; border-radius: 5px; margin: 20px 0; }}
+            .footer {{ text-align: center; color: #6c757d; font-size: 12px; margin-top: 20px; }}
+        </style>
+    </head>
+    <body>
+        <div class="header">
+            <h1>🔐 ProInfoBAC</h1>
+        </div>
+        <div class="content">
+            <h2>Resetare parolă</h2>
+            <p>Ai cerut resetarea parolei pentru contul tău ProInfoBAC.</p>
+            <p>Click pe butonul de mai jos pentru a-ți reseta parola:</p>
+            <a href="{reset_url}" class="button">Resetează parola</a>
+            <p>Sau copiază link-ul în browser:</p>
+            <p style="word-break: break-all; font-size: 12px; color: #6c757d;">{reset_url}</p>
+            <p>Link-ul expiră în 60 de minute.</p>
+            <p>Dacă nu ai cerut această resetare, ignoră acest email.</p>
+        </div>
+        <div class="footer">
+            <p>© 2024 ProInfoBAC. Toate drepturile rezervate.</p>
+        </div>
+    </body>
+    </html>
+    """
+    
+    message.set_content(f"Resetează-ți parola: {reset_url}")
+    message.add_alternative(html_content, subtype='html')
+
+    with smtplib.SMTP(smtp_host, smtp_port) as server:
+        server.starttls()
+        server.login(smtp_user, smtp_password)
+        server.send_message(message)
+        
 # ============================================================
 # RUN
 # ============================================================
