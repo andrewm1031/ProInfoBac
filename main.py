@@ -865,12 +865,17 @@ async def get_current_user(payload: dict = Depends(verify_token)):
     db = get_supabase()
     try:
         user_id = payload.get("sub")
+        email = payload.get("email")
+        role = payload.get("role", "student")
+        
+        # Caută utilizatorul în tabela users
         response = db.table("users").select("id, email, role, name, created_at").eq("id", user_id).execute()
         
         if response.data:
             user = response.data[0]
             created_at = user.get("created_at")
             
+            # Dacă nu există created_at, setează data curentă
             if not created_at:
                 created_at = datetime.now().isoformat()
                 try:
@@ -883,25 +888,69 @@ async def get_current_user(payload: dict = Depends(verify_token)):
                 "email": user.get("email"),
                 "role": user.get("role", "student"),
                 "username": user.get("name") or user.get("email", "").split('@')[0],
-                "createdAt": created_at
+                "createdAt": created_at  # ← Asta e important!
             }
         else:
+            # Dacă utilizatorul nu e în tabela users, creează-l
+            current_time = datetime.now().isoformat()
+            try:
+                db.table("users").insert({
+                    "id": user_id,
+                    "email": email,
+                    "role": role,
+                    "name": email.split('@')[0] if email else "Utilizator",
+                    "created_at": current_time
+                }).execute()
+                print(f"✅ Utilizator creat în /api/me: {email}")
+            except Exception as e:
+                print(f"⚠️ Eroare la crearea utilizatorului în /api/me: {e}")
+            
             return {
                 "id": user_id,
-                "email": payload.get("email"),
-                "role": payload.get("role", "student"),
-                "username": payload.get("email", "").split('@')[0],
-                "createdAt": datetime.now().isoformat()
+                "email": email,
+                "role": role,
+                "username": email.split('@')[0] if email else "Utilizator",
+                "createdAt": current_time
             }
     except Exception as e:
         print(f"❌ Eroare la /api/me: {e}")
+        # Fallback - returnează datele din token
         return {
             "id": payload.get("sub"),
             "email": payload.get("email"),
             "role": payload.get("role", "student"),
-            "username": payload.get("email", "").split('@')[0],
+            "username": payload.get("email", "").split('@')[0] if payload.get("email") else "Utilizator",
             "createdAt": datetime.now().isoformat()
         }
+    
+@app.post("/api/admin/fix-users")
+async def fix_users_created_at(payload: dict = Depends(verify_token)):
+    """Actualizează created_at pentru utilizatorii care nu au"""
+    if payload.get("role") != "teacher":
+        raise HTTPException(status_code=403, detail="Nu ai permisiunea!")
+    
+    db = get_supabase()
+    try:
+        # Găsește utilizatorii fără created_at
+        users = db.table("users").select("id, email").is_("created_at", "null").execute()
+        
+        updated = 0
+        for user in users.data:
+            try:
+                current_time = datetime.now().isoformat()
+                db.table("users").update({"created_at": current_time}).eq("id", user["id"]).execute()
+                updated += 1
+                print(f"✅ Actualizat created_at pentru: {user['email']}")
+            except Exception as e:
+                print(f"⚠️ Eroare pentru {user['email']}: {e}")
+        
+        return {
+            "status": "success",
+            "message": f"Actualizați {updated} utilizatori",
+            "updated": updated
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/register")
 async def register_user(user: UserRegister):
@@ -927,12 +976,13 @@ async def register_user(user: UserRegister):
         
         current_time = datetime.now().isoformat()
         try:
+            # Salvează utilizatorul cu created_at
             db.table("users").insert({
                 "id": auth_response.user.id,
                 "email": user.email,
                 "role": user.role,
                 "name": user.email.split('@')[0],
-                "created_at": current_time
+                "created_at": current_time  # ← Asigură-te că asta e salvat
             }).execute()
             print(f"✅ Utilizator salvat în users cu created_at: {current_time}")
         except Exception as e:
@@ -1505,7 +1555,44 @@ def send_password_reset_email(email: str, reset_url: str):
         server.starttls()
         server.login(smtp_user, smtp_password)
         server.send_message(message)
+
+@app.put("/api/user/profile")
+async def update_user_profile(profile_data: dict, payload: dict = Depends(verify_token)):
+    """Actualizează profilul utilizatorului"""
+    db = get_supabase()
+    try:
+        user_id = payload.get("sub")
         
+        # Verifică dacă utilizatorul există
+        user = db.table("users").select("*").eq("id", user_id).execute()
+        if not user.data:
+            raise HTTPException(status_code=404, detail="Utilizator negăsit!")
+        
+        # Actualizează doar câmpurile permise
+        update_data = {}
+        if "name" in profile_data:
+            update_data["name"] = profile_data["name"]
+        if "role" in profile_data and payload.get("role") == "teacher":
+            update_data["role"] = profile_data["role"]
+        
+        if update_data:
+            db.table("users").update(update_data).eq("id", user_id).execute()
+        
+        # Obține utilizatorul actualizat
+        updated_user = db.table("users").select("*").eq("id", user_id).execute()
+        user = updated_user.data[0]
+        
+        return {
+            "id": user.get("id"),
+            "email": user.get("email"),
+            "role": user.get("role", "student"),
+            "name": user.get("name"),
+            "createdAt": user.get("created_at") or datetime.now().isoformat()
+        }
+        
+    except Exception as e:
+        print(f"❌ Eroare la actualizarea profilului: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 # ============================================================
 # RUN
 # ============================================================
