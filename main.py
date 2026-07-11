@@ -888,7 +888,8 @@ async def get_current_user(payload: dict = Depends(verify_token)):
                 "email": user.get("email"),
                 "role": user.get("role", "student"),
                 "username": user.get("name") or user.get("email", "").split('@')[0],
-                "createdAt": created_at  # ← Asta e important!
+                "createdAt": created_at,  # ← Trimite createdAt (cu A mare)
+                "created_at": created_at   # ← Și created_at (cu a mic) pentru compatibilitate
             }
         else:
             # Dacă utilizatorul nu e în tabela users, creează-l
@@ -910,7 +911,8 @@ async def get_current_user(payload: dict = Depends(verify_token)):
                 "email": email,
                 "role": role,
                 "username": email.split('@')[0] if email else "Utilizator",
-                "createdAt": current_time
+                "createdAt": current_time,
+                "created_at": current_time
             }
     except Exception as e:
         print(f"❌ Eroare la /api/me: {e}")
@@ -920,7 +922,8 @@ async def get_current_user(payload: dict = Depends(verify_token)):
             "email": payload.get("email"),
             "role": payload.get("role", "student"),
             "username": payload.get("email", "").split('@')[0] if payload.get("email") else "Utilizator",
-            "createdAt": datetime.now().isoformat()
+            "createdAt": datetime.now().isoformat(),
+            "created_at": datetime.now().isoformat()
         }
     
 @app.post("/api/admin/fix-users")
@@ -1053,30 +1056,6 @@ async def login_user(login: UserLogin):
 
 @app.post("/request-password-reset")
 async def request_password_reset(data: PasswordResetRequest):
-    """Trimite email de resetare parolă folosind Supabase Auth"""
-    try:
-        response = supabase.auth.reset_password_for_email(
-            data.email,
-            options={
-                "redirect_to": "https://proinfobac.onrender.com/reset-password"
-            }
-        )
-        
-        print(f"✅ Resetare trimisă pentru: {data.email}")
-        
-        return {
-            "status": "success",
-            "message": "Dacă există un cont asociat acestui email, vei primi un link de resetare."
-        }
-    except Exception as e:
-        print(f"❌ Eroare la resetare parolă: {e}")
-        import traceback
-        traceback.print_exc()
-        return {
-            "status": "success",
-            "message": "Dacă există un cont asociat acestui email, vei primi un link de resetare."
-        }@app.post("/request-password-reset")
-async def request_password_reset(data: PasswordResetRequest, request: Request):
     """Trimite email cu link de resetare a parolei"""
     db = get_supabase()
     try:
@@ -1113,32 +1092,6 @@ async def request_password_reset(data: PasswordResetRequest, request: Request):
 
 @app.post("/reset-password")
 async def reset_password(data: ResetPasswordData):
-    """Confirmă resetarea parolei folosind Supabase Auth"""
-    try:
-        response = supabase.auth.api.update_user(
-            data.token,
-            {"password": data.new_password}
-        )
-        
-        if response and response.get('user'):
-            return {
-                "status": "success",
-                "message": "Parola a fost resetată cu succes! Te poți autentifica acum."
-            }
-        else:
-            raise HTTPException(status_code=400, detail="Token invalid sau expirat.")
-            
-    except Exception as e:
-        print(f"❌ Eroare la resetare: {e}")
-        error_msg = str(e).lower()
-        
-        if "expired" in error_msg:
-            raise HTTPException(status_code=400, detail="Tokenul a expirat. Cere o nouă resetare.")
-        elif "invalid" in error_msg:
-            raise HTTPException(status_code=400, detail="Token invalid.")
-        else:
-            raise HTTPException(status_code=400, detail=f"Eroare la resetare: {str(e)}")@app.post("/reset-password")
-async def reset_password(data: ResetPasswordData):
     """Resetează parola utilizatorului folosind token-ul JWT"""
     db = get_supabase()
     try:
@@ -1166,6 +1119,7 @@ async def reset_password(data: ResetPasswordData):
     except Exception as e:
         print(f"❌ Eroare la reset password: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
 
 
 @app.get("/api/verify-reset-token")
@@ -1593,6 +1547,25 @@ async def update_user_profile(profile_data: dict, payload: dict = Depends(verify
     except Exception as e:
         print(f"❌ Eroare la actualizarea profilului: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+    
+def create_reset_token(data: dict):
+    """Creează un token JWT pentru resetarea parolei"""
+    to_encode = data.copy()
+    expire = datetime.utcnow() + timedelta(minutes=60)  # Expiră în 60 de minute
+    to_encode.update({"exp": expire, "scope": "reset_password"})
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
+def verify_reset_token(token: str):
+    """Verifică token-ul de resetare a parolei"""
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        if payload.get("scope") != "reset_password":
+            raise HTTPException(status_code=400, detail="Token invalid pentru resetare parolă")
+        return payload
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=400, detail="Tokenul de resetare a expirat")
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=400, detail="Token invalid sau corupt")
 # ============================================================
 # RUN
 # ============================================================
