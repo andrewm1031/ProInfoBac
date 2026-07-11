@@ -1056,20 +1056,28 @@ async def reset_password(data: ResetPasswordData):
             raise HTTPException(status_code=400, detail=f"Eroare la resetare: {str(e)}")
 
 @app.get("/api/verify-reset-token")
-async def verify_reset_token(token: str):
+async def verify_reset_token(token: str = Query(...)):
     """Verifică dacă token-ul de resetare este valid"""
     try:
-        import jwt as jwt_lib
-        decoded = jwt_lib.decode(token, options={"verify_signature": False})
-        print(f"🔍 Token decodat: {decoded}")
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         
-        if decoded.get("type") == "recovery" or decoded.get("aud") == "supabase":
-            return {"valid": True}
-        else:
-            return {"valid": False}
-    except Exception as e:
-        print(f"❌ Eroare la verificare token: {e}")
-        return {"valid": False}
+        # Verifică dacă token-ul are scopul corect
+        if payload.get("scope") != "reset_password":
+            return {"valid": False, "message": "Token invalid pentru resetare parolă"}
+        
+        # Verifică dacă utilizatorul există
+        db = get_supabase()
+        user = db.table("users").select("id").eq("id", payload.get("sub")).execute()
+        
+        if not user.data:
+            return {"valid": False, "message": "Utilizatorul nu a fost găsit"}
+        
+        return {"valid": True, "email": payload.get("email")}
+        
+    except jwt.ExpiredSignatureError:
+        return {"valid": False, "message": "Token expirat"}
+    except jwt.PyJWTError:
+        return {"valid": False, "message": "Token invalid"}
 
 # ============================================================
 # ADMIN - MIGRARE UTILIZATORI
