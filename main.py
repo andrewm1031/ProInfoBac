@@ -888,8 +888,8 @@ async def get_current_user(payload: dict = Depends(verify_token)):
                 "email": user.get("email"),
                 "role": user.get("role", "student"),
                 "username": user.get("name") or user.get("email", "").split('@')[0],
-                "createdAt": created_at,  # ← Trimite createdAt (cu A mare)
-                "created_at": created_at   # ← Și created_at (cu a mic) pentru compatibilitate
+                "createdAt": created_at,
+                "created_at": created_at
             }
         else:
             # Dacă utilizatorul nu e în tabela users, creează-l
@@ -985,7 +985,7 @@ async def register_user(user: UserRegister):
                 "email": user.email,
                 "role": user.role,
                 "name": user.email.split('@')[0],
-                "created_at": current_time  # ← Asigură-te că asta e salvat
+                "created_at": current_time
             }).execute()
             print(f"✅ Utilizator salvat în users cu created_at: {current_time}")
         except Exception as e:
@@ -1119,8 +1119,6 @@ async def reset_password(data: ResetPasswordData):
     except Exception as e:
         print(f"❌ Eroare la reset password: {e}")
         raise HTTPException(status_code=500, detail=str(e))
-
-
 
 @app.get("/api/verify-reset-token")
 async def verify_reset_token_endpoint(token: str = Query(...)):
@@ -1566,6 +1564,7 @@ def verify_reset_token(token: str):
         raise HTTPException(status_code=400, detail="Tokenul de resetare a expirat")
     except jwt.PyJWTError:
         raise HTTPException(status_code=400, detail="Token invalid sau corupt")
+
 # ============================================================
 # RUN
 # ============================================================

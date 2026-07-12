@@ -236,6 +236,7 @@
         .detail-value {
             font-weight: 700;
             color: var(--text-primary);
+            word-break: break-all;
         }
         
         .profile-summary {
@@ -279,6 +280,21 @@
             color: var(--text-secondary);
         }
         
+        /* Loading spinner */
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid var(--border-color);
+            border-top: 3px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
         /* ===== TOAST ===== */
         .toast {
             position: fixed;
@@ -292,14 +308,15 @@
             border-left: 4px solid var(--success);
             z-index: 9999;
             font-weight: 600;
-            animation: fadeIn 0.3s ease;
+            animation: slideIn 0.3s ease;
             border: 1px solid var(--border-color);
             max-width: 400px;
         }
         .toast.error { border-left-color: var(--danger); }
+        .toast.info { border-left-color: var(--primary); }
         
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(-10px); }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(20px); }
             to { opacity: 1; transform: translateY(0); }
         }
         
@@ -324,15 +341,15 @@
                 </div>
             </div>
             <div class="header-actions">
-                <span class="role-badge" id="role-badge" style="display:none;">
-                    <i class="fas fa-user-graduate"></i>
+                <span class="role-badge guest" id="role-badge" style="display:inline-flex;">
+                    <i class="fas fa-user"></i>
                     <span id="role-text">Încărcare...</span>
                 </span>
                 <button class="btn btn-theme" onclick="toggleTheme()" id="theme-btn">
                     <i class="fas fa-moon" id="theme-icon"></i>
                     <span id="theme-text">Dark</span>
                 </button>
-                <button class="btn btn-outline" id="login-btn" onclick="window.location.href='/login'" style="display:none;">
+                <button class="btn btn-outline" id="login-btn" onclick="window.location.href='/login'">
                     <i class="fas fa-sign-in-alt"></i> Autentificare
                 </button>
                 <button class="btn btn-danger" id="logout-btn" onclick="logoutUser()" style="display:none;">
@@ -441,69 +458,47 @@
         }
 
         // ============================================================
-        // LOGOUT - ÎMBUNĂTĂȚIT
-        // ============================================================
-        function logoutUser() {
-            if (confirm('Sigur dorești să te deconectezi?')) {
-                // Curăță toate datele din localStorage
-                localStorage.removeItem('accessToken');
-                localStorage.removeItem('rolUtilizator');
-                localStorage.removeItem('numeUtilizator');
-                localStorage.removeItem('emailUtilizator');
-                localStorage.removeItem('userId');
-                
-                // Actualizează UI-ul
-                setProfileUI(false);
-                actualizeazaBadge('guest', 'Vizitator');
-                
-                showToast('👋 Te-ai deconectat cu succes!', 'success');
-                
-                // Redirecționează după un scurt delay
-                setTimeout(() => {
-                    window.location.href = '/';
-                }, 500);
-            }
-        }
-
-        // ============================================================
         // SET PROFILE UI
         // ============================================================
-       function setProfileUI(isLoggedIn) {
-    const loginBtn = document.getElementById('login-btn');
-    const logoutBtn = document.getElementById('logout-btn');
-    const profileStatus = document.getElementById('profile-status');
+        function setProfileUI(isLoggedIn) {
+            const loginBtn = document.getElementById('login-btn');
+            const logoutBtn = document.getElementById('logout-btn');
+            const profileStatus = document.getElementById('profile-status');
+            const profileSummary = document.getElementById('profile-summary');
 
-    // Verifică dacă elementele există
-    if (!loginBtn || !logoutBtn || !profileStatus) {
-        console.warn('⚠️ Elemente UI lipsă pentru setProfileUI');
-        return;
-    }
+            if (!loginBtn || !logoutBtn || !profileStatus) {
+                console.warn('⚠️ Elemente UI lipsă pentru setProfileUI');
+                return;
+            }
 
-    if (isLoggedIn) {
-        loginBtn.style.display = 'none';
-        logoutBtn.style.display = 'inline-flex';
-        profileStatus.textContent = '✅ Autentificat';
-        document.getElementById('profile-summary').innerHTML = `
-            <strong>Statut:</strong> Cont autentificat. 
-            <span style="color: var(--text-secondary);">Datele tale sunt salvate în baza de date.</span>
-        `;
-    } else {
-        loginBtn.style.display = 'inline-flex';
-        logoutBtn.style.display = 'none';
-        profileStatus.textContent = '👤 Vizitator';
-        document.getElementById('profile-summary').innerHTML = `
-            <strong>Statut:</strong> Vizitator (Guest). 
-            <span style="color: var(--text-secondary);">
-                <a href="/login" style="color: var(--primary); font-weight: 600;">Autentifică-te</a> 
-                pentru a-ți salva progresul.
-            </span>
-        `;
-    }
-    
-    // Afișează badge-ul
-    const badge = document.getElementById('role-badge');
-    if (badge) badge.style.display = 'inline-flex';
-}
+            if (isLoggedIn) {
+                loginBtn.style.display = 'none';
+                logoutBtn.style.display = 'inline-flex';
+                profileStatus.textContent = '✅ Autentificat';
+                if (profileSummary) {
+                    profileSummary.innerHTML = `
+                        <strong>Statut:</strong> Cont autentificat. 
+                        <span style="color: var(--text-secondary);">Datele tale sunt salvate în baza de date.</span>
+                    `;
+                }
+            } else {
+                loginBtn.style.display = 'inline-flex';
+                logoutBtn.style.display = 'none';
+                profileStatus.textContent = '👤 Vizitator';
+                if (profileSummary) {
+                    profileSummary.innerHTML = `
+                        <strong>Statut:</strong> Vizitator (Guest). 
+                        <span style="color: var(--text-secondary);">
+                            <a href="/login" style="color: var(--primary); font-weight: 600;">Autentifică-te</a> 
+                            pentru a-ți salva progresul.
+                        </span>
+                    `;
+                }
+            }
+            
+            const badge = document.getElementById('role-badge');
+            if (badge) badge.style.display = 'inline-flex';
+        }
 
         // ============================================================
         // ACTUALIZEAZĂ BADGE
@@ -514,7 +509,6 @@
             
             if (!badge || !roleText) return;
             
-            // Resetează clasele
             badge.className = 'role-badge';
             const icon = badge.querySelector('i');
             
@@ -566,303 +560,191 @@
         }
 
         // ============================================================
-        // VERIFICĂ AUTENTIFICAREA
+        // LOGOUT
         // ============================================================
-        async function verificaAutentificare() {
-    const token = localStorage.getItem('accessToken');
-    
-    if (!token) {
-        setProfileUI(false);
-        actualizeazaBadge('guest', 'Vizitator');
-        return false;
-    }
-
-    try {
-        const response = await fetch('/api/verify-token', {
-            method: 'GET',
-            headers: getAuthHeaders()
-        });
-        
-        if (response.ok) {
-            setProfileUI(true);
-            return true;
-        } else {
-            localStorage.removeItem('accessToken');
-            localStorage.removeItem('rolUtilizator');
-            localStorage.removeItem('numeUtilizator');
-            setProfileUI(false);
-            actualizeazaBadge('guest', 'Vizitator');
-            showToast('⚠️ Sesiune expirată!', 'error');
-            return false;
-        }
-    } catch (error) {
-        console.error('❌ Eroare la verificare token:', error);
-        setProfileUI(false);
-        actualizeazaBadge('guest', 'Vizitator');
-        return false;
-    }
-}
-        // ============================================================
-        // FETCH USER - ÎMBUNĂTĂȚIT
-        // ============================================================
-       // ============================================================
-// FETCH USER - ÎMBUNĂTĂȚIT CU FALLBACK PENTRU DATA CREĂRII
-// ============================================================
-// ============================================================
-// FETCH USER - ÎMBUNĂTĂȚIT
-// ============================================================
-async function fetchUser() {
-    const token = localStorage.getItem('accessToken');
-    
-    if (!token) {
-        return {
-            name: 'Vizitator',
-            email: '-',
-            role: 'guest',
-            isLoggedIn: false,
-            createdAt: 'Necunoscută',
-            username: 'guest',
-            id: '-'
-        };
-    }
-
-    try {
-        const response = await fetch('/api/me', {
-            method: 'GET',
-            headers: getAuthHeaders()
-        });
-
-        if (!response.ok) {
-            if (response.status === 401) {
+        function logoutUser() {
+            if (confirm('Sigur dorești să te deconectezi?')) {
                 localStorage.removeItem('accessToken');
                 localStorage.removeItem('rolUtilizator');
                 localStorage.removeItem('numeUtilizator');
+                localStorage.removeItem('emailUtilizator');
+                localStorage.removeItem('userId');
+                localStorage.removeItem('userCreatedAt');
+                
                 setProfileUI(false);
                 actualizeazaBadge('guest', 'Vizitator');
-                showToast('⚠️ Sesiune expirată!', 'error');
+                
+                document.getElementById('profile-name').textContent = 'Vizitator';
+                document.getElementById('profile-email').textContent = '-';
+                document.getElementById('profile-role').textContent = '👤 Vizitator';
+                document.getElementById('profile-created').textContent = '-';
+                document.getElementById('profile-id').textContent = '-';
+                
+                showToast('👋 Te-ai deconectat cu succes!', 'success');
+                
                 setTimeout(() => {
-                    window.location.href = '/login';
-                }, 1500);
+                    window.location.href = '/';
+                }, 500);
             }
-            throw new Error('Nu s-a putut încărca utilizatorul');
         }
 
-        const data = await response.json();
-        
-        console.log('📊 Date utilizator primite:', data);
-        
-        const email = data.email || '-';
-        const username = data.username || extractUsername(email);
-        const role = data.role || 'student';
-        const userId = data.id || '-';
-        
-        // Salvează în localStorage
-        localStorage.setItem('rolUtilizator', role);
-        localStorage.setItem('numeUtilizator', username);
-        if (userId && userId !== '-') {
-            localStorage.setItem('userId', userId);
-        }
-        
-        // Procesează data creării
-        let createdAt = 'Necunoscută';
-        
-        if (data.createdAt) {
-            createdAt = formatDate(data.createdAt);
-            localStorage.setItem('userCreatedAt', data.createdAt);
-        } else if (data.created_at) {
-            createdAt = formatDate(data.created_at);
-            localStorage.setItem('userCreatedAt', data.created_at);
-        } else if (data.registeredAt) {
-            createdAt = formatDate(data.registeredAt);
-            localStorage.setItem('userCreatedAt', data.registeredAt);
-        } else if (data.registered_at) {
-            createdAt = formatDate(data.registered_at);
-            localStorage.setItem('userCreatedAt', data.registered_at);
-        } else {
-            const savedDate = localStorage.getItem('userCreatedAt');
-            if (savedDate) {
-                createdAt = formatDate(savedDate);
-            } else {
-                const now = new Date().toISOString();
-                localStorage.setItem('userCreatedAt', now);
-                createdAt = formatDate(now);
+        // ============================================================
+        // LOAD PROFILE - VERSIUNE ÎMBUNĂTĂȚITĂ
+        // ============================================================
+        async function loadProfile() {
+            try {
+                console.log('🚀 Încărcare profil...');
+                
+                const token = localStorage.getItem('accessToken');
+                
+                if (!token) {
+                    console.log('👤 Utilizator neautentificat');
+                    setProfileUI(false);
+                    actualizeazaBadge('guest', 'Vizitator');
+                    
+                    const nameEl = document.getElementById('profile-name');
+                    if (nameEl) nameEl.textContent = 'Vizitator';
+                    
+                    const emailEl = document.getElementById('profile-email');
+                    if (emailEl) emailEl.textContent = '-';
+                    
+                    const roleEl = document.getElementById('profile-role');
+                    if (roleEl) roleEl.textContent = '👤 Vizitator';
+                    
+                    const createdEl = document.getElementById('profile-created');
+                    if (createdEl) createdEl.textContent = '-';
+                    
+                    const idEl = document.getElementById('profile-id');
+                    if (idEl) idEl.textContent = '-';
+                    
+                    return;
+                }
+                
+                // Încearcă să încarce datele utilizatorului
+                const response = await fetch('/api/me', {
+                    method: 'GET',
+                    headers: getAuthHeaders()
+                });
+                
+                if (!response.ok) {
+                    if (response.status === 401) {
+                        localStorage.removeItem('accessToken');
+                        localStorage.removeItem('rolUtilizator');
+                        showToast('⚠️ Sesiune expirată!', 'error');
+                        setTimeout(() => {
+                            window.location.href = '/login';
+                        }, 1500);
+                        return;
+                    }
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                console.log('📊 Date utilizator:', data);
+                
+                // Extrage datele
+                const email = data.email || '-';
+                const username = data.username || data.name || extractUsername(email);
+                const role = data.role || 'student';
+                const userId = data.id || '-';
+                
+                // Procesează data creării
+                let createdAt = 'Necunoscută';
+                if (data.createdAt) {
+                    createdAt = formatDate(data.createdAt);
+                    localStorage.setItem('userCreatedAt', data.createdAt);
+                } else if (data.created_at) {
+                    createdAt = formatDate(data.created_at);
+                    localStorage.setItem('userCreatedAt', data.created_at);
+                } else {
+                    const savedDate = localStorage.getItem('userCreatedAt');
+                    if (savedDate) {
+                        createdAt = formatDate(savedDate);
+                    }
+                }
+                
+                // Salvează în localStorage
+                localStorage.setItem('rolUtilizator', role);
+                localStorage.setItem('numeUtilizator', username);
+                if (email && email !== '-') {
+                    localStorage.setItem('emailUtilizator', email);
+                }
+                if (userId && userId !== '-') {
+                    localStorage.setItem('userId', userId);
+                }
+                
+                // Actualizează UI-ul
+                const nameEl = document.getElementById('profile-name');
+                if (nameEl) nameEl.textContent = username;
+                
+                const emailEl = document.getElementById('profile-email');
+                if (emailEl) emailEl.textContent = email;
+                
+                const createdEl = document.getElementById('profile-created');
+                if (createdEl) createdEl.textContent = createdAt;
+                
+                const idEl = document.getElementById('profile-id');
+                if (idEl) idEl.textContent = userId;
+                
+                const roleEl = document.getElementById('profile-role');
+                if (roleEl) {
+                    const roleLabels = {
+                        'teacher': '👨‍🏫 Profesor',
+                        'student': '🎓 Elev',
+                        'guest': '👤 Vizitator'
+                    };
+                    roleEl.textContent = roleLabels[role] || role;
+                }
+                
+                actualizeazaBadge(role, username);
+                setProfileUI(true);
+                
+                console.log('✅ Profil încărcat cu succes!');
+                
+            } catch (error) {
+                console.error('❌ Eroare la încărcarea profilului:', error);
+                showToast('⚠️ Eroare la încărcarea profilului!', 'error');
+                
+                // Fallback - afișează date din localStorage
+                const savedRole = localStorage.getItem('rolUtilizator') || 'guest';
+                const savedName = localStorage.getItem('numeUtilizator') || 'Utilizator';
+                
+                const nameEl = document.getElementById('profile-name');
+                if (nameEl) nameEl.textContent = savedName;
+                
+                const roleEl = document.getElementById('profile-role');
+                if (roleEl) {
+                    const roleLabels = {
+                        'teacher': '👨‍🏫 Profesor',
+                        'student': '🎓 Elev',
+                        'guest': '👤 Vizitator'
+                    };
+                    roleEl.textContent = roleLabels[savedRole] || savedRole;
+                }
+                
+                const savedDate = localStorage.getItem('userCreatedAt');
+                const createdEl = document.getElementById('profile-created');
+                if (createdEl && savedDate) {
+                    createdEl.textContent = formatDate(savedDate);
+                }
+                
+                actualizeazaBadge(savedRole, savedName);
+                setProfileUI(savedRole !== 'guest');
             }
         }
-        
-        console.log('📅 Data creării:', createdAt);
-        
-        return {
-            name: data.name || data.fullName || data.full_name || username || 'Utilizator',
-            email: email,
-            role: role,
-            isLoggedIn: true,
-            createdAt: createdAt,
-            username: username,
-            id: userId
-        };
-    } catch (error) {
-        console.warn('Profil: fallback guest', error);
-        const savedRole = localStorage.getItem('rolUtilizator') || 'guest';
-        const savedName = localStorage.getItem('numeUtilizator') || 'Vizitator';
-        const savedDate = localStorage.getItem('userCreatedAt');
-        
-        let createdAt = 'Necunoscută';
-        if (savedDate) {
-            createdAt = formatDate(savedDate);
-        }
-        
-        return {
-            name: savedName,
-            email: '-',
-            role: savedRole,
-            isLoggedIn: savedRole !== 'guest',
-            createdAt: createdAt,
-            username: savedName,
-            id: '-'
-        };
-    }
-}
-
-        // ============================================================
-        // LOAD PROFILE
-        // ============================================================
-      // ============================================================
-// LOAD PROFILE - VERSIUNEA SIMPLIFICATĂ
-// ============================================================
-async function loadProfile() {
-    try {
-        console.log('🚀 Încărcare profil...');
-        
-        // Verifică autentificarea
-        const token = localStorage.getItem('accessToken');
-        
-        if (!token) {
-            console.log('👤 Utilizator neautentificat');
-            setProfileUI(false);
-            actualizeazaBadge('guest', 'Vizitator');
-            
-            // Setează valori implicite
-            document.getElementById('profile-name').textContent = 'Vizitator';
-            document.getElementById('profile-email').textContent = '-';
-            document.getElementById('profile-role').textContent = '👤 Vizitator';
-            document.getElementById('profile-created').textContent = '-';
-            document.getElementById('profile-id').textContent = '-';
-            return;
-        }
-        
-        // Încearcă să încarce datele utilizatorului
-        const response = await fetch('/api/me', {
-            method: 'GET',
-            headers: getAuthHeaders()
-        });
-        
-        if (!response.ok) {
-            if (response.status === 401) {
-                localStorage.removeItem('accessToken');
-                localStorage.removeItem('rolUtilizator');
-                showToast('⚠️ Sesiune expirată!', 'error');
-                setTimeout(() => {
-                    window.location.href = '/login';
-                }, 1500);
-                return;
-            }
-            throw new Error('Nu s-a putut încărca utilizatorul');
-        }
-        
-        const data = await response.json();
-        console.log('📊 Date utilizator:', data);
-        
-        // Extrage datele
-        const email = data.email || '-';
-        const username = data.username || email.split('@')[0] || 'Utilizator';
-        const role = data.role || 'student';
-        const userId = data.id || '-';
-        
-        // Procesează data creării
-        let createdAt = 'Necunoscută';
-        if (data.createdAt) {
-            createdAt = formatDate(data.createdAt);
-        } else if (data.created_at) {
-            createdAt = formatDate(data.created_at);
-        }
-        
-        // Salvează în localStorage
-        localStorage.setItem('rolUtilizator', role);
-        localStorage.setItem('numeUtilizator', username);
-        if (userId && userId !== '-') {
-            localStorage.setItem('userId', userId);
-        }
-        
-        // Actualizează UI-ul - verifică fiecare element
-        const nameEl = document.getElementById('profile-name');
-        if (nameEl) nameEl.textContent = username;
-        
-        const emailEl = document.getElementById('profile-email');
-        if (emailEl) emailEl.textContent = email;
-        
-        const createdEl = document.getElementById('profile-created');
-        if (createdEl) createdEl.textContent = createdAt;
-        
-        const idEl = document.getElementById('profile-id');
-        if (idEl) idEl.textContent = userId;
-        
-        // Actualizează rolul
-        const roleEl = document.getElementById('profile-role');
-        if (roleEl) {
-            const roleLabels = {
-                'teacher': '👨‍🏫 Profesor',
-                'student': '🎓 Elev',
-                'guest': '👤 Vizitator'
-            };
-            roleEl.textContent = roleLabels[role] || role;
-        }
-        
-        // Actualizează badge-ul
-        actualizeazaBadge(role, username);
-        
-        // Setează UI-ul de autentificare
-        setProfileUI(true);
-        
-        console.log('✅ Profil încărcat cu succes!');
-        
-    } catch (error) {
-        console.error('❌ Eroare la încărcarea profilului:', error);
-        showToast('⚠️ Eroare la încărcarea profilului!', 'error');
-        
-        // Fallback - afișează date din localStorage
-        const savedRole = localStorage.getItem('rolUtilizator') || 'guest';
-        const savedName = localStorage.getItem('numeUtilizator') || 'Utilizator';
-        
-        const nameEl = document.getElementById('profile-name');
-        if (nameEl) nameEl.textContent = savedName;
-        
-        const roleEl = document.getElementById('profile-role');
-        if (roleEl) {
-            const roleLabels = {
-                'teacher': '👨‍🏫 Profesor',
-                'student': '🎓 Elev',
-                'guest': '👤 Vizitator'
-            };
-            roleEl.textContent = roleLabels[savedRole] || savedRole;
-        }
-        
-        actualizeazaBadge(savedRole, savedName);
-        setProfileUI(savedRole !== 'guest');
-    }
-}
 
         // ============================================================
         // DOCUMENT READY
         // ============================================================
         document.addEventListener('DOMContentLoaded', () => {
             // Setează tema
-            const saved = localStorage.getItem('theme') || 'light';
-            document.documentElement.setAttribute('data-theme', saved);
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            document.documentElement.setAttribute('data-theme', savedTheme);
             
             const icon = document.getElementById('theme-icon');
             const text = document.getElementById('theme-text');
             
-            if (saved === 'dark') {
+            if (savedTheme === 'dark') {
                 icon.className = 'fas fa-sun';
                 text.textContent = 'Light';
             } else {
