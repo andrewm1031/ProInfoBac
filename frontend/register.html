@@ -312,7 +312,7 @@
         </div>
 
         <!-- BRAND -->
-        <div class="brand-bar" onclick="window.location.href='/'">
+        <div class="brand-bar" onclick="window.location.href='index.html'">
             <i class="fas fa-graduation-cap"></i>
             <div>
                 <h1>Pro<span>InfoBAC</span></h1>
@@ -357,7 +357,7 @@
         <!-- LINKS -->
         <div class="page-link-divider">sau</div>
         
-        <p class="page-link">Ai deja cont? <a href="/login">🔐 Loghează-te</a></p>
+        <p class="page-link">Ai deja cont? <a href="index.html">🔐 Loghează-te</a></p>
     </div>
 
     <script>
@@ -381,17 +381,37 @@
             document.getElementById('theme-text').textContent = saved === 'dark' ? 'Light' : 'Dark';
         });
 
+        function showToast(message, type = 'success') {
+            const errorMsg = document.getElementById('error-message');
+            const successMsg = document.getElementById('success-message');
+            const errorText = document.getElementById('error-text');
+            const successText = document.getElementById('success-text');
+            
+            errorMsg.classList.remove('show');
+            successMsg.classList.remove('show');
+            
+            if (type === 'error') {
+                errorText.textContent = message;
+                errorMsg.classList.add('show');
+            } else {
+                successText.textContent = message;
+                successMsg.classList.add('show');
+                setTimeout(() => {
+                    successMsg.classList.remove('show');
+                }, 5000);
+            }
+        }
+
         // ============================================================
-        // REGISTER USER
+        // REGISTER USER - CORECTAT COMPLET
         // ============================================================
         async function registerUser() {
             const email = document.getElementById('email').value.trim();
-            const password = document.getElementById('password').value.trim();
-            const role = document.getElementById('role').value;
-            
-            const errorMessage = document.getElementById('error-message');
+            const password = document.getElementById('password').value;
+            const role = document.getElementById('role') ? document.getElementById('role').value : 'student';
+            const errorMsg = document.getElementById('error-message');
             const errorText = document.getElementById('error-text');
-            const successMessage = document.getElementById('success-message');
+            const successMsg = document.getElementById('success-message');
             const successText = document.getElementById('success-text');
             const registerBtn = document.getElementById('register-btn');
             const registerIcon = document.getElementById('register-icon');
@@ -399,15 +419,15 @@
 
             // Validări
             if (!email || !password) {
-                errorMessage.classList.add('show');
-                successMessage.classList.remove('show');
+                errorMsg.classList.add('show');
+                successMsg.classList.remove('show');
                 errorText.textContent = 'Te rugăm să completezi toate câmpurile.';
                 return;
             }
 
             if (password.length < 6) {
-                errorMessage.classList.add('show');
-                successMessage.classList.remove('show');
+                errorMsg.classList.add('show');
+                successMsg.classList.remove('show');
                 errorText.textContent = 'Parola trebuie să aibă cel puțin 6 caractere.';
                 return;
             }
@@ -416,11 +436,12 @@
             registerBtn.disabled = true;
             registerIcon.className = 'fas fa-spinner fa-spin';
             registerText.textContent = 'Se înregistrează...';
-            errorMessage.classList.remove('show');
-            successMessage.classList.remove('show');
+            errorMsg.classList.remove('show');
+            successMsg.classList.remove('show');
 
             try {
-                const response = await fetch(`${window.location.origin}/register`, {
+                // Folosește calea relativă, nu window.location.origin
+                const response = await fetch('/register', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email, password, role })
@@ -429,31 +450,25 @@
                 const data = await response.json();
 
                 if (response.ok) {
-                    const userRole = role;
-                    
-                    localStorage.setItem('rolUtilizator', userRole);
-                    localStorage.setItem('emailUtilizator', email);
-                    localStorage.setItem('numeUtilizator', email.split('@')[0]);
-                    
-                    console.log('✅ Cont creat ca:', userRole);
-                    
-                    successMessage.classList.add('show');
-                    successText.textContent = `✅ Cont creat cu succes ca ${userRole === 'teacher' ? 'Profesor' : 'Elev'}!`;
+                    successText.textContent = `✅ Cont creat cu succes ca ${role === 'teacher' ? 'Profesor' : 'Elev'}!`;
+                    successMsg.classList.add('show');
                     registerIcon.className = 'fas fa-check-circle';
                     registerText.textContent = '✅ Succes!';
                     
+                    // REDIRECȚIONEAZĂ CĂTRE index.html (login)
                     setTimeout(() => {
-                        window.location.href = '/login';
+                        window.location.href = 'index.html';
                     }, 2000);
                 } else {
-                    errorMessage.classList.add('show');
+                    errorMsg.classList.add('show');
                     errorText.textContent = data.detail || 'Acest email este deja înregistrat sau a apărut o eroare.';
                     registerBtn.disabled = false;
                     registerIcon.className = 'fas fa-user-plus';
                     registerText.textContent = 'Înregistrează-te';
                 }
             } catch (error) {
-                errorMessage.classList.add('show');
+                console.error('Eroare la înregistrare:', error);
+                errorMsg.classList.add('show');
                 errorText.textContent = 'Eroare de conexiune. Încearcă din nou.';
                 registerBtn.disabled = false;
                 registerIcon.className = 'fas fa-user-plus';

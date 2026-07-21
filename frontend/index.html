@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Înregistrare - ProInfoBAC</title>
+    <title>Login - ProInfoBAC</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         /* ===== RESET & VARIABILE ===== */
@@ -130,8 +130,7 @@
             color: var(--primary); 
             width: 1.2rem; 
         }
-        .auth-card input, 
-        .auth-card select {
+        .auth-card input {
             width: 100%;
             padding: 0.7rem 1rem;
             border: 2px solid var(--border-color);
@@ -143,8 +142,7 @@
             font-family: inherit;
             margin-bottom: 1rem;
         }
-        .auth-card input:focus, 
-        .auth-card select:focus {
+        .auth-card input:focus {
             outline: none;
             border-color: var(--primary);
             background: var(--bg-card);
@@ -152,10 +150,6 @@
         }
         .auth-card input::placeholder { 
             color: var(--text-secondary); 
-        }
-        .auth-card select { 
-            appearance: auto; 
-            cursor: pointer; 
         }
         
         /* ===== BUTOANE ===== */
@@ -215,17 +209,6 @@
             color: var(--primary); 
             transform: none;
             box-shadow: none;
-        }
-        
-        .btn-outline {
-            background: transparent;
-            border: 2px solid var(--border-dark);
-            color: var(--text-primary);
-        }
-        .btn-outline:hover { 
-            border-color: var(--primary); 
-            color: var(--primary); 
-            transform: translateY(-2px);
         }
         
         /* ===== THEME TOGGLE ===== */
@@ -321,18 +304,18 @@
         </div>
 
         <!-- HEADER -->
-        <h2>📝 Înregistrare</h2>
-        <p class="subtitle">Alege rolul corect: elev sau profesor, și începe pregătirea.</p>
+        <h2>🔐 Autentificare</h2>
+        <p class="subtitle">Elev sau profesor? Introdu email-ul și parola pentru a accesa secțiunile potrivite.</p>
 
         <!-- MESSAGES -->
         <div class="message error" id="error-message">
             <i class="fas fa-exclamation-circle"></i>
-            <span id="error-text">Eroare la înregistrare.</span>
+            <span id="error-text">Email sau parolă incorecte.</span>
         </div>
 
         <div class="message success" id="success-message">
             <i class="fas fa-check-circle"></i>
-            <span id="success-text">Cont creat cu succes!</span>
+            <span id="success-text">Autentificare reușită!</span>
         </div>
 
         <!-- FORM -->
@@ -340,24 +323,20 @@
         <input id="email" type="email" placeholder="nume@exemplu.com" autocomplete="username" />
 
         <label for="password"><i class="fas fa-lock"></i> Parolă</label>
-        <input id="password" type="password" placeholder="Parola ta (minim 6 caractere)" autocomplete="new-password" />
-
-        <label for="role"><i class="fas fa-user-tag"></i> Rol</label>
-        <select id="role">
-            <option value="student">👨‍🎓 Elev</option>
-            <option value="teacher">👨‍🏫 Profesor</option>
-        </select>
+        <input id="password" type="password" placeholder="Parola ta" autocomplete="current-password" />
 
         <!-- SUBMIT -->
-        <button class="btn btn-primary" onclick="registerUser()" id="register-btn">
-            <i class="fas fa-user-plus" id="register-icon"></i>
-            <span id="register-text">Înregistrează-te</span>
+        <button class="btn btn-primary" onclick="loginUser()" id="login-btn">
+            <i class="fas fa-sign-in-alt" id="login-icon"></i>
+            <span id="login-text">Loghează-te</span>
         </button>
 
         <!-- LINKS -->
+        <p class="page-link"><a href="forgot-password.html">🔑 Ai uitat parola?</a></p>
+        
         <div class="page-link-divider">sau</div>
         
-        <p class="page-link">Ai deja cont? <a href="index.html">🔐 Loghează-te</a></p>
+        <p class="page-link">Nu ai cont? <a href="register.html">📝 Înregistrează-te</a></p>
     </div>
 
     <script>
@@ -403,74 +382,75 @@
         }
 
         // ============================================================
-        // REGISTER USER - CORECTAT
+        // LOGIN USER - CORECTAT
         // ============================================================
-        async function registerUser() {
+        async function loginUser() {
             const email = document.getElementById('email').value.trim();
             const password = document.getElementById('password').value;
-            const role = document.getElementById('role') ? document.getElementById('role').value : 'student';
             const errorMsg = document.getElementById('error-message');
             const errorText = document.getElementById('error-text');
             const successMsg = document.getElementById('success-message');
             const successText = document.getElementById('success-text');
-            const registerBtn = document.getElementById('register-btn');
-            const registerIcon = document.getElementById('register-icon');
-            const registerText = document.getElementById('register-text');
+            const loginBtn = document.getElementById('login-btn');
+            const loginIcon = document.getElementById('login-icon');
+            const loginText = document.getElementById('login-text');
 
-            // Validări
             if (!email || !password) {
                 errorMsg.classList.add('show');
-                successMsg.classList.remove('show');
                 errorText.textContent = 'Te rugăm să completezi toate câmpurile.';
                 return;
             }
 
-            if (password.length < 6) {
-                errorMsg.classList.add('show');
-                successMsg.classList.remove('show');
-                errorText.textContent = 'Parola trebuie să aibă cel puțin 6 caractere.';
-                return;
-            }
-
-            // Disable button
-            registerBtn.disabled = true;
-            registerIcon.className = 'fas fa-spinner fa-spin';
-            registerText.textContent = 'Se înregistrează...';
+            loginBtn.disabled = true;
+            loginIcon.className = 'fas fa-spinner fa-spin';
+            loginText.textContent = 'Se autentifică...';
             errorMsg.classList.remove('show');
             successMsg.classList.remove('show');
 
             try {
-                const response = await fetch(`${window.location.origin}/register`, {
+                // Folosește calea relativă, nu window.location.origin
+                const response = await fetch('/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email, password, role })
+                    body: JSON.stringify({ email, password })
                 });
 
                 const data = await response.json();
 
                 if (response.ok) {
-                    successText.textContent = `✅ Cont creat cu succes ca ${role === 'teacher' ? 'Profesor' : 'Elev'}!`;
-                    successMsg.classList.add('show');
-                    registerIcon.className = 'fas fa-check-circle';
-                    registerText.textContent = '✅ Succes!';
+                    const userRole = data.user?.role || 'student';
+                    const accessToken = data.access_token;
                     
-                    // REDIRECȚIONEAZĂ CĂTRE index.html (login)
+                    localStorage.setItem('rolUtilizator', userRole);
+                    localStorage.setItem('accessToken', accessToken);
+                    localStorage.setItem('emailUtilizator', email);
+                    localStorage.setItem('numeUtilizator', email.split('@')[0]);
+                    
+                    console.log('✅ Autentificat ca:', userRole);
+                    
+                    successText.textContent = '✅ Autentificare reușită!';
+                    successMsg.classList.add('show');
+                    loginIcon.className = 'fas fa-check-circle';
+                    loginText.textContent = '✅ Succes!';
+                    
+                    // REDIRECȚIONEAZĂ CĂTRE dashboard.html
                     setTimeout(() => {
-                        window.location.href = 'index.html';
-                    }, 2000);
+                        window.location.href = 'dashboard.html';
+                    }, 1000);
                 } else {
                     errorMsg.classList.add('show');
-                    errorText.textContent = data.detail || 'Acest email este deja înregistrat sau a apărut o eroare.';
-                    registerBtn.disabled = false;
-                    registerIcon.className = 'fas fa-user-plus';
-                    registerText.textContent = 'Înregistrează-te';
+                    errorText.textContent = data.detail || 'Email sau parolă incorecte.';
+                    loginBtn.disabled = false;
+                    loginIcon.className = 'fas fa-sign-in-alt';
+                    loginText.textContent = 'Loghează-te';
                 }
             } catch (error) {
+                console.error('Eroare la login:', error);
                 errorMsg.classList.add('show');
                 errorText.textContent = 'Eroare de conexiune. Încearcă din nou.';
-                registerBtn.disabled = false;
-                registerIcon.className = 'fas fa-user-plus';
-                registerText.textContent = 'Înregistrează-te';
+                loginBtn.disabled = false;
+                loginIcon.className = 'fas fa-sign-in-alt';
+                loginText.textContent = 'Loghează-te';
             }
         }
 
@@ -481,11 +461,8 @@
             if (e.key === 'Enter') {
                 const email = document.getElementById('email');
                 const password = document.getElementById('password');
-                const role = document.getElementById('role');
-                if (document.activeElement === email || 
-                    document.activeElement === password || 
-                    document.activeElement === role) {
-                    registerUser();
+                if (document.activeElement === email || document.activeElement === password) {
+                    loginUser();
                 }
             }
         });
