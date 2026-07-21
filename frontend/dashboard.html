@@ -511,7 +511,7 @@
 
         <!-- ===== HEADER ===== -->
         <header class="app-header">
-            <div class="logo-area" onclick="window.location.href='/dashboard'">
+            <div class="logo-area" onclick="window.location.href='dashboard.html'">
                 <i class="fas fa-graduation-cap"></i>
                 <div>
                     <h1>Pro<span>InfoBAC</span></h1>
@@ -527,10 +527,10 @@
                     <i class="fas fa-moon" id="theme-icon"></i>
                     <span id="theme-text">Dark</span>
                 </button>
-                <button class="btn btn-outline" id="account-btn" onclick="window.location.href='/profile'" style="display:none;">
+                <button class="btn btn-outline" id="account-btn" onclick="window.location.href='profile.html'" style="display:none;">
                     <i class="fas fa-user-circle"></i> Contul meu
                 </button>
-                <button class="btn btn-outline" id="login-btn" onclick="window.location.href='/login'" style="display:none;">
+                <button class="btn btn-outline" id="login-btn" onclick="window.location.href='login.html'" style="display:none;">
                     <i class="fas fa-sign-in-alt"></i> Autentificare
                 </button>
                 <button class="btn btn-outline" id="logout-btn" onclick="logoutUser()" style="display:none;">
@@ -540,42 +540,42 @@
         </header>
 
         <!-- ===== WELCOME SECTION ===== -->
-<div class="card">
-    <div class="breadcrumb">Dashboard</div>
-    <h1 class="page-title">👋 Bun venit, <span id="welcome-name">elev</span>!</h1>
-    <p class="page-description">Alege rapid unde vrei să lucrezi: cod, meeting online, teste, variante Bac sau resurse de învățare.</p>
-    
-    <!-- Stats -->
-    <div class="stats-row">
-        <div class="stat-item">
-            <div class="number" id="stat-exercitii">0</div>
-            <div class="label">Exerciții disponibile</div>
+        <div class="card">
+            <div class="breadcrumb">Dashboard</div>
+            <h1 class="page-title">👋 Bun venit, <span id="welcome-name">elev</span>!</h1>
+            <p class="page-description">Alege rapid unde vrei să lucrezi: cod, meeting online, teste, variante Bac sau resurse de învățare.</p>
+            
+            <!-- Stats -->
+            <div class="stats-row">
+                <div class="stat-item">
+                    <div class="number" id="stat-exercitii">0</div>
+                    <div class="label">Exerciții disponibile</div>
+                </div>
+                <div class="stat-item">
+                    <div class="number" id="stat-variante">0</div>
+                    <div class="label">Variante create</div>
+                </div>
+                <div class="stat-item">
+                    <div class="number" id="stat-rezolvate">0</div>
+                    <div class="label">Rezolvări trimise</div>
+                </div>
+                <div class="stat-item">
+                    <div class="number" id="stat-medie">0.00</div>
+                    <div class="label">Media notelor</div>
+                </div>
+            </div>
+            
+            <div class="role-guidance">
+                <div>
+                    <strong><i class="fas fa-user-graduate"></i> Pentru elevi</strong>
+                    <p>Începe cu <strong>Editor C/C++</strong> pentru a exersa codul, <strong>Teste Bac Info</strong> pentru exerciții interactive, <strong>Variante Bac</strong> pentru simulări și <strong>Resurse</strong> pentru materiale de studiu.</p>
+                </div>
+                <div>
+                    <strong><i class="fas fa-chalkboard-teacher"></i> Pentru profesori</strong>
+                    <p>Folosește <strong>Meeting rapid</strong> pentru sesiuni online, <strong>Teste Bac Info</strong> pentru evaluare, <strong>Variante Bac</strong> pentru simulări și <strong>Creează variante</strong> pentru teste personalizate.</p>
+                </div>
+            </div>
         </div>
-        <div class="stat-item">
-            <div class="number" id="stat-variante">0</div>
-            <div class="label">Variante create</div>
-        </div>
-        <div class="stat-item">
-            <div class="number" id="stat-rezolvate">0</div>
-            <div class="label">Rezolvări trimise</div>
-        </div>
-        <div class="stat-item">
-            <div class="number" id="stat-medie">0.00</div>
-            <div class="label">Media notelor</div>
-        </div>
-    </div>
-    
-    <div class="role-guidance">
-        <div>
-            <strong><i class="fas fa-user-graduate"></i> Pentru elevi</strong>
-            <p>Începe cu <strong>Editor C/C++</strong> pentru a exersa codul, <strong>Teste Bac Info</strong> pentru exerciții interactive, <strong>Variante Bac</strong> pentru simulări și <strong>Resurse</strong> pentru materiale de studiu.</p>
-        </div>
-        <div>
-            <strong><i class="fas fa-chalkboard-teacher"></i> Pentru profesori</strong>
-            <p>Folosește <strong>Meeting rapid</strong> pentru sesiuni online, <strong>Teste Bac Info</strong> pentru evaluare, <strong>Variante Bac</strong> pentru simulări și <strong>Creează variante</strong> pentru teste personalizate.</p>
-        </div>
-    </div>
-</div>
 
         <!-- ===== DASHBOARD CARDS ===== -->
         <div class="dashboard-link-grid">
@@ -589,7 +589,7 @@
                         <p class="card-description">Scrie cod, compilează și rulează programe direct în browser. Perfect pentru exersat.</p>
                     </div>
                 </div>
-                <button class="btn btn-primary" onclick="window.location.href='/editor'">
+                <button class="btn btn-primary" onclick="window.location.href='editor.html'">
                     <i class="fas fa-code"></i> Deschide editorul
                 </button>
             </article>
@@ -603,7 +603,7 @@
                         <p class="card-description">Generează un link de întâlnire online pentru meditații, discuții de grup sau ore de suport.</p>
                     </div>
                 </div>
-                <button class="btn btn-primary" onclick="window.location.href='/meeting'">
+                <button class="btn btn-primary" onclick="window.location.href='meeting.html'">
                     <i class="fas fa-video"></i> Creează meeting
                 </button>
             </article>
@@ -620,7 +620,7 @@
                         <p class="card-description">Generare aleatorie de teste după modelul oficial Bacalaureat. Exersează pentru examen!</p>
                     </div>
                 </div>
-                <button class="btn btn-primary" onclick="window.location.href='/tests'">
+                <button class="btn btn-primary" onclick="window.location.href='tests.html'">
                     <i class="fas fa-tasks"></i> Rezolvă teste
                 </button>
             </article>
@@ -637,7 +637,7 @@
                         <p class="card-description">Bibliotecă de resurse cu PDF-uri, imagini, cod și materiale didactice pentru pregătirea examenului.</p>
                     </div>
                 </div>
-                <button class="btn btn-success" onclick="window.location.href='/resurse'">
+                <button class="btn btn-success" onclick="window.location.href='resurse.html'">
                     <i class="fas fa-book-open"></i> Accesează resursele
                 </button>
             </article>
@@ -719,41 +719,20 @@
         const accountBtn = document.getElementById('account-btn');
         const loginBtn = document.getElementById('login-btn');
         const logoutBtn = document.getElementById('logout-btn');
-        const accountBanner = document.getElementById('account-banner');
-        const accountWelcome = document.getElementById('account-welcome');
-        const accountSummary = document.getElementById('account-summary');
 
         if (isLoggedIn) {
             if (accountBtn) accountBtn.style.display = 'inline-flex';
             if (logoutBtn) logoutBtn.style.display = 'inline-flex';
             if (loginBtn) loginBtn.style.display = 'none';
-            
-            if (accountBanner) {
-                accountBanner.style.display = 'block';
-                if (accountWelcome) {
-                    const displayName = name || 'Utilizator';
-                    accountWelcome.textContent = `👋 Bun venit, ${displayName}!`;
-                }
-                if (accountSummary) {
-                    const roleText = role === 'teacher' ? 'Profesor' : 'Elev';
-                    accountSummary.textContent = `Ești autentificat ca ${roleText}. Poți accesa toate funcționalitățile platformei.`;
-                }
-            }
         } else {
             if (accountBtn) accountBtn.style.display = 'none';
             if (logoutBtn) logoutBtn.style.display = 'none';
             if (loginBtn) loginBtn.style.display = 'inline-flex';
-            
-            if (accountBanner) {
-                accountBanner.style.display = 'block';
-                if (accountWelcome) accountWelcome.textContent = '👋 Bun venit, vizitator!';
-                if (accountSummary) accountSummary.textContent = 'Pentru a accesa toate funcționalitățile, te rugăm să te autentifici.';
-            }
         }
     }
 
     // ============================================================
-    // LOGOUT - ÎMBUNĂTĂȚIT
+    // LOGOUT - CORECTAT
     // ============================================================
     function logoutUser() {
         if (confirm('Sigur dorești să te deconectezi?')) {
@@ -773,15 +752,15 @@
             
             showToast('👋 Te-ai deconectat cu succes!', 'success');
             
-            // Redirecționează după un scurt delay
+            // REDIRECȚIONEAZĂ CĂTRE dashboard.html
             setTimeout(() => {
-                window.location.href = '/';
+                window.location.href = 'dashboard.html';
             }, 500);
         }
     }
 
     // ============================================================
-    // VERIFICĂ TOKEN-UL - ÎMBUNĂTĂȚIT
+    // VERIFICĂ TOKEN-UL
     // ============================================================
     async function verificaToken() {
         const token = localStorage.getItem('accessToken');
@@ -811,7 +790,7 @@
                 actualizeazaCardCreator('guest');
                 showToast('⚠️ Sesiune expirată! Te rugăm să te autentifici din nou.', 'error');
                 setTimeout(() => {
-                    window.location.href = '/login';
+                    window.location.href = 'login.html';
                 }, 1500);
                 return false;
             }
@@ -823,7 +802,7 @@
     }
 
     // ============================================================
-    // VERIFICĂ ROLUL UTILIZATORULUI - ÎMBUNĂTĂȚIT
+    // VERIFICĂ ROLUL UTILIZATORULUI
     // ============================================================
     async function verificaRol() {
         const token = localStorage.getItem('accessToken');
@@ -866,7 +845,7 @@
                 setAuthUI(false);
                 showToast('⚠️ Sesiune expirată!', 'error');
                 setTimeout(() => {
-                    window.location.href = '/login';
+                    window.location.href = 'login.html';
                 }, 1500);
                 return null;
             } else {
@@ -890,7 +869,7 @@
     }
 
     // ============================================================
-    // ACTUALIZEAZĂ UI-UL CU ROL ȘI NUME - ÎMBUNĂTĂȚIT
+    // ACTUALIZEAZĂ UI-UL CU ROL ȘI NUME
     // ============================================================
     function actualizeazaUI(role, name) {
         const badge = document.getElementById('role-badge');
@@ -913,7 +892,6 @@
                 break;
                 
             case 'guest':
-                badge.classList.add('guest');
                 if (icon) icon.className = 'fas fa-user';
                 roleText.textContent = 'Vizitator';
                 welcomeName.textContent = name || 'Vizitator';
@@ -948,23 +926,23 @@
             btn.onclick = function() {
                 if (role === 'guest') {
                     showToast('⚠️ Trebuie să te autentifici pentru a rezolva variante!', 'error');
-                    setTimeout(() => window.location.href = '/login', 1000);
+                    setTimeout(() => window.location.href = 'login.html', 1000);
                     return;
                 }
-                window.location.href = '/creator';
+                window.location.href = 'creator.html';
             };
         } else if (role === 'teacher') {
             title.textContent = 'Creează variante';
             desc.textContent = 'Profesorii pot crea variante personalizate de Bacalaureat cu exerciții proprii, barem și imagini.';
             btnText.textContent = 'Creează variantă';
             btn.onclick = function() {
-                window.location.href = '/creator';
+                window.location.href = 'creator.html';
             };
         }
     }
 
     // ============================================================
-    // ÎNCARCĂ STATISTICI DIN API - ÎMBUNĂTĂȚIT
+    // ÎNCARCĂ STATISTICI DIN API
     // ============================================================
     async function incarcaStatistici() {
         const token = localStorage.getItem('accessToken');
@@ -992,7 +970,6 @@
                     }
                     console.log(`📊 Încărcate ${totalExercitii} exerciții din API`);
                 } else if (response.status === 401) {
-                    // Token invalid - nu mai încercăm să încărcăm date
                     console.warn('⚠️ Token invalid la /api/exercitii');
                 } else {
                     console.warn('⚠️ API /api/exercitii a returnat status:', response.status);
@@ -1013,7 +990,6 @@
                     const resurse = data.resurse || [];
                     totalResurse = resurse.length;
                     
-                    // Salvează în localStorage pentru utilizări ulterioare
                     localStorage.setItem('bibliotecaResurse', JSON.stringify(resurse));
 
                     const badgeResurse = document.getElementById('badge-resurse');
@@ -1080,7 +1056,6 @@
         } catch (error) {
             console.error('❌ Eroare la încărcarea statisticilor:', error);
             
-            // Setează valori implicite
             document.getElementById('stat-exercitii').textContent = '0';
             document.getElementById('stat-variante').textContent = '0';
             document.getElementById('stat-rezolvate').textContent = '0';
@@ -1092,7 +1067,7 @@
     }
 
     // ============================================================
-    // INIȚIALIZARE - ÎMBUNĂTĂȚITĂ
+    // INIȚIALIZARE
     // ============================================================
     document.addEventListener('DOMContentLoaded', async () => {
         // 1. Setează tema
@@ -1142,7 +1117,7 @@
             }
         });
         
-        console.log('✅ Dashboard inițializat complet');
+       
     });
 </script>
 
