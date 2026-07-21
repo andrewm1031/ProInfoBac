@@ -560,30 +560,33 @@
         // LOGOUT
         // ============================================================
         function logoutUser() {
-            if (confirm('Sigur dorești să te deconectezi?')) {
-                localStorage.removeItem('accessToken');
-                localStorage.removeItem('rolUtilizator');
-                localStorage.removeItem('numeUtilizator');
-                localStorage.removeItem('emailUtilizator');
-                localStorage.removeItem('userId');
-                localStorage.removeItem('userCreatedAt');
-                
-                setProfileUI(false);
-                actualizeazaBadge('guest', 'Vizitator');
-                
-                document.getElementById('profile-name').textContent = 'Vizitator';
-                document.getElementById('profile-email').textContent = '-';
-                document.getElementById('profile-role').textContent = '👤 Vizitator';
-                document.getElementById('profile-created').textContent = '-';
-                document.getElementById('profile-id').textContent = '-';
-                
-                showToast('👋 Te-ai deconectat cu succes!', 'success');
-                
-                setTimeout(() => {
-                    window.location.href = '/';
-                }, 500);
-            }
-        }
+    if (confirm('Sigur dorești să te deconectezi?')) {
+        // Șterge toate datele de autentificare
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('rolUtilizator');
+        localStorage.removeItem('numeUtilizator');
+        localStorage.removeItem('emailUtilizator');
+        localStorage.removeItem('userId');
+        localStorage.removeItem('userCreatedAt');
+        
+        // Actualizează UI-ul imediat
+        setProfileUI(false);
+        actualizeazaBadge('guest', 'Vizitator');
+        
+        document.getElementById('profile-name').textContent = 'Vizitator';
+        document.getElementById('profile-email').textContent = '-';
+        document.getElementById('profile-role').textContent = '👤 Vizitator';
+        document.getElementById('profile-created').textContent = '-';
+        document.getElementById('profile-id').textContent = '-';
+        
+        showToast('👋 Te-ai deconectat cu succes!', 'success');
+        
+        // REDIRECȚIONEAZĂ CĂTRE DASHBOARD CA VIZITATOR
+        setTimeout(() => {
+            window.location.href = '/dashboard';
+        }, 500);
+    }
+}
 
         // ============================================================
         // LOAD PROFILE - VERSIUNE ÎMBUNĂTĂȚITĂ
