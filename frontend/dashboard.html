@@ -188,15 +188,6 @@
             padding: 0.5rem 0.8rem;
         }
         .btn-theme:hover { border-color: var(--primary); color: var(--primary); }
-        .btn-warning {
-            background: linear-gradient(135deg, var(--warning), #e67e22);
-            color: white;
-            border-color: transparent;
-        }
-        .btn-warning:hover {
-            transform: translateY(-2px) scale(1.02);
-            box-shadow: 0 8px 25px rgba(243, 156, 18, 0.35);
-        }
         .btn-danger {
             background: linear-gradient(135deg, var(--danger), #c0392b);
             color: white;
@@ -206,7 +197,6 @@
             transform: translateY(-2px) scale(1.02);
             box-shadow: 0 8px 25px rgba(231, 76, 60, 0.35);
         }
-        .btn-sm { padding: 0.3rem 0.7rem; font-size: 0.75rem; }
         
         /* ===== CARDS ===== */
         .card {
@@ -361,15 +351,6 @@
             line-height: 1.5;
         }
         
-        /* Card speciale */
-        .card-variante {
-            border-left: 4px solid var(--warning);
-            background: linear-gradient(135deg, var(--bg-card) 0%, rgba(243, 156, 18, 0.04) 100%);
-        }
-        .card-variante .card-icon {
-            animation: pulse 2s infinite;
-        }
-        
         .card-creator {
             border-left: 4px solid var(--primary);
             background: linear-gradient(135deg, var(--bg-card) 0%, rgba(67, 97, 238, 0.04) 100%);
@@ -378,11 +359,6 @@
         .card-resurse {
             border-left: 4px solid var(--success);
             background: linear-gradient(135deg, var(--bg-card) 0%, rgba(46, 204, 113, 0.04) 100%);
-        }
-        
-        @keyframes pulse {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.05); }
         }
         
         .badge-count {
@@ -530,7 +506,7 @@
                 <button class="btn btn-outline" id="account-btn" onclick="window.location.href='profile.html'" style="display:none;">
                     <i class="fas fa-user-circle"></i> Contul meu
                 </button>
-                <button class="btn btn-outline" id="login-btn" onclick="window.location.href='login.html'" style="display:none;">
+                <button class="btn btn-outline" id="login-btn" onclick="window.location.href='index.html'" style="display:none;">
                     <i class="fas fa-sign-in-alt"></i> Autentificare
                 </button>
                 <button class="btn btn-outline" id="logout-btn" onclick="logoutUser()" style="display:none;">
@@ -713,7 +689,7 @@
     }
 
     // ============================================================
-    // GESTIONEAZĂ STAREA DE AUTENTIFICARE ȘI UI - ÎMBUNĂTĂȚIT
+    // GESTIONEAZĂ STAREA DE AUTENTIFICARE ȘI UI
     // ============================================================
     function setAuthUI(isLoggedIn, role = 'student', name = 'Utilizator') {
         const accountBtn = document.getElementById('account-btn');
@@ -732,7 +708,7 @@
     }
 
     // ============================================================
-    // LOGOUT - CORECTAT
+    // LOGOUT - REDIRECȚIONEAZĂ CĂTRE INDEX.HTML
     // ============================================================
     function logoutUser() {
         if (confirm('Sigur dorești să te deconectezi?')) {
@@ -745,16 +721,11 @@
             localStorage.removeItem('varianteBac');
             localStorage.removeItem('rezultateElevi');
             
-            // Resetează UI-ul
-            setAuthUI(false);
-            actualizeazaUI('guest', 'Vizitator');
-            actualizeazaCardCreator('guest');
-            
             showToast('👋 Te-ai deconectat cu succes!', 'success');
             
-            // REDIRECȚIONEAZĂ CĂTRE dashboard.html
+            // Redirecționează către index.html (pagina de autentificare)
             setTimeout(() => {
-                window.location.href = 'dashboard.html';
+                window.location.href = 'index.html';
             }, 500);
         }
     }
@@ -790,7 +761,7 @@
                 actualizeazaCardCreator('guest');
                 showToast('⚠️ Sesiune expirată! Te rugăm să te autentifici din nou.', 'error');
                 setTimeout(() => {
-                    window.location.href = 'login.html';
+                    window.location.href = 'index.html';
                 }, 1500);
                 return false;
             }
@@ -845,7 +816,7 @@
                 setAuthUI(false);
                 showToast('⚠️ Sesiune expirată!', 'error');
                 setTimeout(() => {
-                    window.location.href = 'login.html';
+                    window.location.href = 'index.html';
                 }, 1500);
                 return null;
             } else {
@@ -926,7 +897,7 @@
             btn.onclick = function() {
                 if (role === 'guest') {
                     showToast('⚠️ Trebuie să te autentifici pentru a rezolva variante!', 'error');
-                    setTimeout(() => window.location.href = 'login.html', 1000);
+                    setTimeout(() => window.location.href = 'index.html', 1000);
                     return;
                 }
                 window.location.href = 'creator.html';
@@ -1117,7 +1088,7 @@
             }
         });
         
-       
+        console.log('✅ Dashboard inițializat complet');
     });
 </script>
 
