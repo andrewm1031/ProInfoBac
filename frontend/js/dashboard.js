@@ -1,5 +1,5 @@
 // ============================================================
-// FUNCȚII PENTRU DASHBOARD
+// FUNCȚII PENTRU DASHBOARD - CORECTATE
 // ============================================================
 
 let lastGeneratedQuestions = [];
@@ -25,12 +25,14 @@ async function ruleazaCod() {
     outputElement.textContent = '⏳ Se rulează codul...';
 
     try {
-        const response = await fetch(`${window.location.origin}/compile`, {
+        const headers = { 'Content-Type': 'application/json' };
+        const token = localStorage.getItem('accessToken');
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
+        // 🔥 CORECT: folosește calea relativă, nu window.location.origin
+        const response = await fetch('/compile', {
             method: 'POST',
-            headers: { 
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-            },
+            headers: headers,
             body: JSON.stringify({ code, language: 'cpp', stdin })
         });
 
@@ -63,12 +65,14 @@ async function genereazaMeeting() {
     outputElement.textContent = '⏳ Se generează linkul...';
 
     try {
-        const response = await fetch(`${window.location.origin}/generate-meeting`, {
+        const headers = { 'Content-Type': 'application/json' };
+        const token = localStorage.getItem('accessToken');
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
+        // 🔥 CORECT: folosește calea relativă
+        const response = await fetch('/generate-meeting', {
             method: 'POST',
-            headers: { 
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-            },
+            headers: headers,
             body: JSON.stringify({ nume_materie: subject })
         });
 
@@ -111,9 +115,10 @@ async function genereazaTest() {
         const token = localStorage.getItem('accessToken');
         if (token) headers['Authorization'] = `Bearer ${token}`;
 
-        const response = await fetch(`${window.location.origin}/generate-test`, {
+        // 🔥 CORECT: folosește calea relativă
+        const response = await fetch('/generate-test', {
             method: 'POST',
-            headers,
+            headers: headers,
             body: JSON.stringify({ 
                 category, 
                 count, 
@@ -324,12 +329,14 @@ async function submitSolution() {
 // ============================================================
 async function evaluateCodeSubmission(code, outputElement, advanceOnSuccess = false) {
     try {
-        const response = await fetch(`${window.location.origin}/compile`, {
+        const headers = { 'Content-Type': 'application/json' };
+        const token = localStorage.getItem('accessToken');
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
+        // 🔥 CORECT: folosește calea relativă
+        const response = await fetch('/compile', {
             method: 'POST',
-            headers: { 
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-            },
+            headers: headers,
             body: JSON.stringify({ code, language: 'cpp' })
         });
 
