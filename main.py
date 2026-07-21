@@ -1564,6 +1564,121 @@ def verify_reset_token(token: str):
         raise HTTPException(status_code=400, detail="Tokenul de resetare a expirat")
     except jwt.PyJWTError:
         raise HTTPException(status_code=400, detail="Token invalid sau corupt")
+    
+# ============================================================
+# PAGINI HTML - CU EXTENSIA .html
+# ============================================================
+
+@app.get("/resurse.html")
+async def serve_resurse_html():
+    file_path = BASE_DIR / "frontend" / "resurse.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    # Fallback - încearcă și în directorul curent
+    file_path_alt = BASE_DIR / "resurse.html"
+    if file_path_alt.exists():
+        return FileResponse(file_path_alt)
+    raise HTTPException(status_code=404, detail="Fișierul resurse.html nu a fost găsit")
+
+@app.get("/meeting.html")
+async def serve_meeting_html():
+    file_path = BASE_DIR / "frontend" / "meeting.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    file_path_alt = BASE_DIR / "meeting.html"
+    if file_path_alt.exists():
+        return FileResponse(file_path_alt)
+    raise HTTPException(status_code=404, detail="Fișierul meeting.html nu a fost găsit")
+
+@app.get("/dashboard.html")
+async def serve_dashboard_html():
+    file_path = BASE_DIR / "frontend" / "dashboard.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    file_path_alt = BASE_DIR / "dashboard.html"
+    if file_path_alt.exists():
+        return FileResponse(file_path_alt)
+    raise HTTPException(status_code=404, detail="Fișierul dashboard.html nu a fost găsit")
+
+@app.get("/profile.html")
+async def serve_profile_html():
+    file_path = BASE_DIR / "frontend" / "profile.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    file_path_alt = BASE_DIR / "profile.html"
+    if file_path_alt.exists():
+        return FileResponse(file_path_alt)
+    raise HTTPException(status_code=404, detail="Fișierul profile.html nu a fost găsit")
+
+@app.get("/editor.html")
+async def serve_editor_html():
+    file_path = BASE_DIR / "frontend" / "editor.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    file_path_alt = BASE_DIR / "editor.html"
+    if file_path_alt.exists():
+        return FileResponse(file_path_alt)
+    raise HTTPException(status_code=404, detail="Fișierul editor.html nu a fost găsit")
+
+@app.get("/tests.html")
+async def serve_tests_html():
+    file_path = BASE_DIR / "frontend" / "tests.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    file_path_alt = BASE_DIR / "tests.html"
+    if file_path_alt.exists():
+        return FileResponse(file_path_alt)
+    raise HTTPException(status_code=404, detail="Fișierul tests.html nu a fost găsit")
+
+@app.get("/creator.html")
+async def serve_creator_html():
+    file_path = BASE_DIR / "frontend" / "creator.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    file_path_alt = BASE_DIR / "creator.html"
+    if file_path_alt.exists():
+        return FileResponse(file_path_alt)
+    raise HTTPException(status_code=404, detail="Fișierul creator.html nu a fost găsit")
+
+@app.get("/index.html")
+async def serve_index_html():
+    file_path = BASE_DIR / "frontend" / "index.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    file_path_alt = BASE_DIR / "index.html"
+    if file_path_alt.exists():
+        return FileResponse(file_path_alt)
+    raise HTTPException(status_code=404, detail="Fișierul index.html nu a fost găsit")
+
+@app.get("/register.html")
+async def serve_register_html():
+    file_path = BASE_DIR / "frontend" / "register.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    file_path_alt = BASE_DIR / "register.html"
+    if file_path_alt.exists():
+        return FileResponse(file_path_alt)
+    raise HTTPException(status_code=404, detail="Fișierul register.html nu a fost găsit")
+
+@app.get("/forgot-password.html")
+async def serve_forgot_password_html():
+    file_path = BASE_DIR / "frontend" / "forgot-password.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    file_path_alt = BASE_DIR / "forgot-password.html"
+    if file_path_alt.exists():
+        return FileResponse(file_path_alt)
+    raise HTTPException(status_code=404, detail="Fișierul forgot-password.html nu a fost găsit")
+
+@app.get("/reset-password.html")
+async def serve_reset_password_html():
+    file_path = BASE_DIR / "frontend" / "reset-password.html"
+    if file_path.exists():
+        return FileResponse(file_path)
+    file_path_alt = BASE_DIR / "reset-password.html"
+    if file_path_alt.exists():
+        return FileResponse(file_path_alt)
+    raise HTTPException(status_code=404, detail="Fișierul reset-password.html nu a fost găsit")
 
 # ============================================================
 # RUN
